@@ -40,4 +40,5 @@ bacview-*.tar
 
 # Others
 /.codex/
+/.playwright-mcp/
 /plans/
