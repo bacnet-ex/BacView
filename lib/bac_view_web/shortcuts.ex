@@ -22,6 +22,7 @@ defmodule BacViewWeb.Shortcuts do
     {:ede_export_modal_open, "close_ede_export_modal"},
     {:multi_ede_export, "close_multi_ede_export"},
     {:property_export, "close_property_export"},
+    {:remove_device_modal, "close_remove_device_modal"},
     {:device_service_modal, "close_device_service_modal"},
     {:read_property, "close_read_property"},
     {:log_viewer_open, "close_log_viewer"},

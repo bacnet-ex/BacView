@@ -30,6 +30,7 @@ import CopyToClipboard from "./hooks/copy_to_clipboard"
 import DetailsOutsideClose from "./hooks/details_outside_close"
 import FilterMenu from "./hooks/filter_menu"
 import FocusFirstInput from "./hooks/focus_first_input"
+import IndeterminateCheckbox from "./hooks/indeterminate_checkbox"
 import TrendLogChart from "./hooks/trend_log_chart"
 import StopPropagation from "./hooks/stop_propagation"
 import ScanFormPersist from "./hooks/scan_form_persist"
@@ -59,6 +60,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     DetailsOutsideClose,
     FilterMenu,
     FocusFirstInput,
+    IndeterminateCheckbox,
     TrendLogChart,
     StopPropagation,
     ScanFormPersist,

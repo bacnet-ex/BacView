@@ -8,7 +8,7 @@ import Config
 config :bacview, BacViewWeb.Endpoint, cache_static_manifest: "priv/static/cache_manifest.json"
 
 # Do not print debug messages in production
-config :logger, level: :info
+# config :logger, level: :info
 
 # Disable TZdata auto update, as it may fail on readonly filesystem
 config :tzdata, :autoupdate, :disabled

@@ -53,6 +53,67 @@ defmodule BacView.BACnet.Cache do
     :ok
   end
 
+  # Rows whose ETS key is the device id itself.
+  @device_id_tables [
+    :bacview_devices,
+    :bacview_objects,
+    :bacview_hierarchy,
+    :bacview_name_hierarchy,
+    :bacview_cov_notification_seq,
+    :bacview_notification_seq
+  ]
+
+  # Rows whose key tuple starts with the device id. The integer is the tuple size.
+  # `:bacview_device_share` is an address index, not a per-device row, and stays
+  # with `Discovery`.
+  @prefixed_key_tables [
+    {:bacview_nc_recipients, 2},
+    {:bacview_properties, 3},
+    {:bacview_events, 3},
+    {:bacview_validation_skip_modes, 3},
+    {:bacview_notification_log, 3},
+    {:bacview_subscriptions, 4},
+    {:bacview_cov_notification_log, 6}
+  ]
+
+  @doc """
+  Deletes cached rows for one device from the BACnet domain tables.
+
+  Other devices stay in place. Does not stop the `DeviceSession` and does not
+  update the shared-address index. Call `DeviceSessionSupervisor.stop/1` first,
+  then `Discovery.remove_device/1`, which does both.
+  """
+  @spec clear_device(integer()) :: :ok
+  def clear_device(device_id) when is_integer(device_id) and device_id >= 0 do
+    for table <- @device_id_tables do
+      delete_exact(table, device_id)
+    end
+
+    for {table, key_size} <- @prefixed_key_tables do
+      delete_prefixed(table, device_id, key_size)
+    end
+
+    :ok
+  end
+
+  defp delete_exact(table, key) do
+    if :ets.whereis(table) != :undefined do
+      :ets.delete(table, key)
+    end
+
+    :ok
+  end
+
+  defp delete_prefixed(table, device_id, key_size) do
+    if :ets.whereis(table) != :undefined do
+      wildcards = List.duplicate(:_, key_size - 1)
+      match_key = List.to_tuple([device_id | wildcards])
+      :ets.select_delete(table, [{{match_key, :_}, [], [true]}])
+    end
+
+    :ok
+  end
+
   @impl true
   def init(_opts) do
     for table <- @tables do

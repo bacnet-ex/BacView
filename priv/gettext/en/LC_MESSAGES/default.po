@@ -27,6 +27,12 @@ msgstr "%{count} fields"
 msgid "%{count} Geräte"
 msgstr "%{count} devices"
 
+msgid "%{count} Geräte aus der Liste entfernt."
+msgstr "%{count} devices removed from the list."
+
+msgid "%{count} Geräte werden neu initialisiert."
+msgstr "%{count} devices are being reinitialized."
+
 msgid "%{count} Meldungsklassen"
 msgstr "%{count} notification classes"
 
@@ -201,6 +207,9 @@ msgstr "Select all subscriptions"
 msgid "Alle COV gekündigt: %{ok} erfolgreich, %{failed} fehlgeschlagen."
 msgstr "All COV cancelled: %{ok} succeeded, %{failed} failed."
 
+msgid "Alle Geräte auswählen"
+msgstr "Select all devices"
+
 msgid "Alle Objekte anzeigen"
 msgstr "Show all objects"
 
@@ -296,6 +305,9 @@ msgstr "Split mode"
 
 msgid "Aus allen Meldungsklassen entfernt."
 msgstr "Removed from all notification classes."
+
+msgid "Aus der Liste entfernen"
+msgstr "Remove from list"
 
 msgid "Aus empfangenen COV-Meldungen"
 msgstr "From received COV notifications"
@@ -660,8 +672,17 @@ msgstr "The property is unknown to the device."
 msgid "Die Eigenschaftsliste des Objekts konnte nicht gelesen werden."
 msgstr "The object's property list could not be read."
 
+msgid "Die ausgewählten Geräte und die dazu gespeicherten Daten aus der Liste entfernen? Die Geräte im Netzwerk bleiben unverändert."
+msgstr "Remove the selected devices and their stored data from the list? The devices on the network stay unchanged."
+
 msgid "Dienst ausgeführt."
 msgstr "Service executed."
+
+msgid "Dienst für %{count} Geräte ausgeführt."
+msgstr "Service executed for %{count} devices."
+
+msgid "Dienst: %{ok} erfolgreich, %{failed} fehlgeschlagen."
+msgstr "Service: %{ok} succeeded, %{failed} failed."
 
 msgid "Dienstag"
 msgstr "Tuesday"
@@ -701,6 +722,9 @@ msgstr "This folder is empty."
 
 msgid "Dieser Strukturtyp kann noch nicht geschrieben werden"
 msgstr "This structure type cannot be written yet"
+
+msgid "Dieses Gerät und die dazu gespeicherten Daten aus der Liste entfernen? Das Gerät im Netzwerk bleibt unverändert."
+msgstr "Remove this device and its stored data from the list? The device on the network is left unchanged."
 
 msgid "Diskrete Wertänderung"
 msgstr "Discrete value change"
@@ -930,6 +954,9 @@ msgstr "Format"
 msgid "Freitag"
 msgstr "Friday"
 
+msgid "Für %{count} Geräte"
+msgstr "For %{count} devices"
+
 msgid "Für Present Value setzt null den Prioritäts-Slot zurück."
 msgstr "For present value, null relinquishes the priority slot."
 
@@ -953,6 +980,12 @@ msgstr "Device %{id}"
 
 msgid "Gerät aktualisieren"
 msgstr "Refresh device"
+
+msgid "Gerät aus der Liste entfernt."
+msgstr "Device removed from the list."
+
+msgid "Gerät auswählen"
+msgstr "Select device"
 
 msgid "Gerät laden fehlgeschlagen: %{detail}"
 msgstr "Failed to load device: %{detail}"
@@ -1020,11 +1053,17 @@ msgstr "Device error: %{code}"
 msgid "Gerätekommunikation fehlgeschlagen: %{detail}"
 msgstr "Device communication control failed: %{detail}"
 
+msgid "Gerätekommunikation für %{count} Geräte gesteuert."
+msgstr "Device communication controlled for %{count} devices."
+
 msgid "Gerätekommunikation steuern"
 msgstr "Device communication control"
 
 msgid "Gerätekommunikation wurde gesteuert."
 msgstr "Device communication control sent."
+
+msgid "Gerätekommunikation: %{ok} erfolgreich, %{failed} fehlgeschlagen."
+msgstr "Device communication: %{ok} succeeded, %{failed} failed."
 
 msgid "Geräteladen mit reduzierter Validierung"
 msgstr "Device load with reduced validation"
@@ -1050,8 +1089,17 @@ msgstr "Open device object"
 msgid "Gerätescan abgeschlossen."
 msgstr "Device scan completed."
 
+msgid "Gerätescan für %{count} Geräte abgeschlossen."
+msgstr "Device scan finished for %{count} devices."
+
+msgid "Gerätescan für %{count} Geräte gestartet."
+msgstr "Device scan started for %{count} devices."
+
 msgid "Gerätescan gestartet."
 msgstr "Device scan started."
+
+msgid "Gerätescan: %{ok} erfolgreich, %{failed} fehlgeschlagen."
+msgstr "Device scan: %{ok} succeeded, %{failed} failed."
 
 msgid "Geschrieben"
 msgstr "Written"
@@ -1475,6 +1523,9 @@ msgstr "New event: %{object}"
 
 msgid "Neuinitialisierung fehlgeschlagen: %{detail}"
 msgstr "Reinitialize device failed: %{detail}"
+
+msgid "Neuinitialisierung: %{ok} erfolgreich, %{failed} fehlgeschlagen."
+msgstr "Reinitialization: %{ok} succeeded, %{failed} failed."
 
 msgid "Neustart-Typ"
 msgstr "Restart type"
@@ -2217,11 +2268,17 @@ msgstr "Time mode"
 msgid "Zeitsynchronisation"
 msgstr "Time synchronization"
 
+msgid "Zeitsynchronisation an %{count} Geräte gesendet."
+msgstr "Time synchronization sent to %{count} devices."
+
 msgid "Zeitsynchronisation fehlgeschlagen: %{detail}"
 msgstr "Time synchronization failed: %{detail}"
 
 msgid "Zeitsynchronisation gesendet."
 msgstr "Time synchronization sent."
+
+msgid "Zeitsynchronisation: %{ok} erfolgreich, %{failed} fehlgeschlagen."
+msgstr "Time synchronization: %{ok} succeeded, %{failed} failed."
 
 msgid "Zeitüberschreitung bei der Gerätekommunikation."
 msgstr "Device communication timed out."

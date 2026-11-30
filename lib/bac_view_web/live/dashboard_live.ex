@@ -26,6 +26,7 @@ defmodule BacViewWeb.DashboardLive do
   alias BacViewWeb.LiveMailbox
   alias BacViewWeb.LogViewerLive
   alias BacViewWeb.LogViewerModal
+  alias BacViewWeb.RemoveDeviceModal
   alias BacViewWeb.ScanPanel
   alias BacViewWeb.SCCredentialsLive
   alias BacViewWeb.StackSettingsPanel
@@ -391,6 +392,7 @@ defmodule BacViewWeb.DashboardLive do
     {:noreply,
      socket
      |> assign(:devices, [])
+     |> assign(:selected_device_ids, MapSet.new())
      |> assign(:scanning, false)
      |> assign(:last_scan_at, nil)
      |> assign(:device_search, "")
@@ -411,7 +413,16 @@ defmodule BacViewWeb.DashboardLive do
              "close_device_service_modal",
              "device_service_form_change",
              "execute_device_service",
-             "scan_device"
+             "scan_device",
+             "scan_selected_devices",
+             "open_remove_device_modal",
+             "open_remove_selected_devices_modal",
+             "close_remove_device_modal",
+             "confirm_remove_devices",
+             "toggle_device_selection",
+             "toggle_select_all_devices",
+             "clear_device_selection",
+             "open_selected_device_service_modal"
            ] do
     case DeviceServicesHandlers.handle_event(event, params, socket) do
       {:noreply, socket} -> {:noreply, socket}
@@ -466,6 +477,7 @@ defmodule BacViewWeb.DashboardLive do
     {:noreply,
      socket
      |> assign(:devices, devices)
+     |> prune_selected_devices(devices)
      |> refresh_dashboard_badge_state()}
   end
 
@@ -596,8 +608,8 @@ defmodule BacViewWeb.DashboardLive do
       </:topbar_end>
 
       <%= for _ <- [
-        {@locale_version, @device_service_menu, @scanning, @bbmd_status, @stack_settings,
-         @stack_status, @stack_restart_confirm}
+        {@locale_version, @device_service_menu, @selected_device_ids, @scanning, @bbmd_status,
+         @stack_settings, @stack_status, @stack_restart_confirm}
       ] do %>
       <div class="flex flex-1 min-h-0">
         <aside class="bac-sidebar">
@@ -652,7 +664,7 @@ defmodule BacViewWeb.DashboardLive do
           </div>
         </aside>
 
-        <main class="flex-1 flex flex-col min-h-0">
+        <main class="flex-1 flex flex-col min-h-0 min-w-0">
           <header class="bac-page-header">
             <div class="bac-page-header-main">
               <h1 class="bac-page-title">{t(@locale, @locale_version, "BACnet Netzwerk-Explorer")}</h1>
@@ -678,6 +690,7 @@ defmodule BacViewWeb.DashboardLive do
               sort_dir={@device_sort_dir}
               device_service_menu={@device_service_menu}
               device_badge_counts={@device_badge_counts}
+              selected_device_ids={@selected_device_ids}
               locale={@locale}
               locale_version={@locale_version}
             />
@@ -735,6 +748,14 @@ defmodule BacViewWeb.DashboardLive do
         locale_version={@locale_version}
       />
     <% end %>
+
+    <%= for _ <- [{@locale_version, @remove_device_modal}] do %>
+      <RemoveDeviceModal.modal
+        modal={@remove_device_modal}
+        locale={@locale}
+        locale_version={@locale_version}
+      />
+    <% end %>
     """
   end
 
@@ -753,6 +774,12 @@ defmodule BacViewWeb.DashboardLive do
       true ->
         gt("%{shown} von %{total} Geräten", shown: length(filtered), total: length(devices))
     end
+  end
+
+  defp prune_selected_devices(socket, devices) do
+    live_ids = MapSet.new(Enum.map(devices, & &1.id))
+    selected = Map.get(socket.assigns, :selected_device_ids, MapSet.new())
+    assign(socket, :selected_device_ids, MapSet.intersection(selected, live_ids))
   end
 
   defp refresh_dashboard_badge_state(socket) do

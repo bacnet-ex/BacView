@@ -152,6 +152,77 @@ defmodule BacViewWeb.DeviceListTest do
     assert html =~ "NPCI-Quelle: 2/42"
   end
 
+  test "device table renders selection checkboxes and a selection bar" do
+    html =
+      render_component(&DeviceList.device_list/1,
+        devices: @devices,
+        vendor_names: @vendor_names,
+        view: :table,
+        selected_device_ids: MapSet.new([1]),
+        locale: "de",
+        locale_version: 0
+      )
+
+    document = LazyHTML.from_fragment(html)
+
+    assert Enum.count(LazyHTML.query(document, "#device-select-all")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-select-1")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-select-2")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-row-1.bac-row-selected")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-row-2.bac-row-selected")) == 0
+    assert Enum.count(LazyHTML.query(document, "#device-selection-bar")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-selection-scan")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-selection-time-sync")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-selection-dcc")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-selection-reinitialize")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-selection-remove")) == 1
+    assert html =~ "1 ausgewählt"
+    assert html =~ ~s(data-indeterminate="true")
+
+    selected = LazyHTML.to_html(LazyHTML.query(document, "#device-select-1"))
+    unselected = LazyHTML.to_html(LazyHTML.query(document, "#device-select-2"))
+    assert selected =~ "checked"
+    refute unselected =~ "checked"
+  end
+
+  test "device grid does not render selection checkboxes" do
+    html =
+      render_component(&DeviceList.device_list/1,
+        devices: @devices,
+        vendor_names: @vendor_names,
+        view: :grid,
+        selected_device_ids: MapSet.new([1]),
+        locale: "de",
+        locale_version: 0
+      )
+
+    document = LazyHTML.from_fragment(html)
+
+    assert Enum.count(LazyHTML.query(document, "#device-select-all")) == 0
+    assert Enum.count(LazyHTML.query(document, "#device-selection-bar")) == 0
+  end
+
+  test "device table sizes the actions column separately from the data columns" do
+    html =
+      render_component(&DeviceList.device_list/1,
+        devices: @devices,
+        vendor_names: @vendor_names,
+        view: :table,
+        locale: "de",
+        locale_version: 0
+      )
+
+    document = LazyHTML.from_fragment(html)
+
+    assert Enum.count(LazyHTML.query(document, ".bac-table-wrap--device-list")) == 1
+    assert Enum.count(LazyHTML.query(document, "#device-list-table.bac-table--device-list")) == 1
+
+    assert Enum.count(LazyHTML.query(document, "#device-list-table col.bac-device-col-actions")) ==
+             1
+
+    refute html =~ "w-10"
+  end
+
   test "filtered_devices matches NPCI source target" do
     devices = [
       Map.put(Enum.at(@devices, 0), :npci_source, %BACnet.Protocol.NpciTarget{

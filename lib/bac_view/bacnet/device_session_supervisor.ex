@@ -41,6 +41,27 @@ defmodule BacView.BACnet.DeviceSessionSupervisor do
   end
 
   @doc """
+  Terminates the session for one device, if it is running.
+
+  Used when that device is removed from the discovery cache so an in-flight
+  load cannot write objects back after the rows are deleted.
+  """
+  @spec stop(integer()) :: :ok
+  def stop(device_id) when is_integer(device_id) do
+    case session_pid(device_id) do
+      pid when is_pid(pid) ->
+        if Process.whereis(__MODULE__) do
+          _terminate_result = DynamicSupervisor.terminate_child(__MODULE__, pid)
+        end
+
+        :ok
+
+      _missing ->
+        :ok
+    end
+  end
+
+  @doc """
   Terminates every running device session.
 
   Used when the discovered device list is cleared so the next load starts

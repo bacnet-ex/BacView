@@ -122,6 +122,8 @@ defmodule BacViewWeb.KeyboardNavigationTest do
     assert Shortcuts.blocking_modal_open?(%{read_property: %{busy: false}})
     refute Shortcuts.blocking_modal_open?(%{read_property: nil})
     assert Shortcuts.blocking_modal_open?(%{device_service_modal: %{type: :dcc}})
+    assert Shortcuts.blocking_modal_open?(%{remove_device_modal: %{count: 1}})
+    refute Shortcuts.blocking_modal_open?(%{remove_device_modal: nil})
   end
 
   test "ignore_global_shortcut? blocks non-Escape keys when a modal is open" do
@@ -172,6 +174,10 @@ defmodule BacViewWeb.KeyboardNavigationTest do
              {:event, "close_property_export"}
 
     assert Shortcuts.escape_close_action(%{show_shortcuts: true}) == :close_shortcuts
+
+    assert Shortcuts.escape_close_action(%{remove_device_modal: %{count: 1}}) ==
+             {:event, "close_remove_device_modal"}
+
     assert Shortcuts.escape_close_action(%{}) == :none
   end
 

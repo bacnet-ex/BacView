@@ -95,6 +95,18 @@ defmodule BacViewWeb.DeviceServicesMenu do
             {t(@locale, @locale_version, "Gerät neu initialisieren")}
           </button>
         </li>
+        <li class="bac-filter-menu-divider" role="separator"></li>
+        <li class="bac-filter-menu-item">
+          <button
+            type="button"
+            id={"device-services-remove-#{@menu.device_id}"}
+            phx-click="open_remove_device_modal"
+            phx-value-device-id={@menu.device_id}
+            class="bac-menu-danger w-full text-left text-sm"
+          >
+            {t(@locale, @locale_version, "Aus der Liste entfernen")}
+          </button>
+        </li>
       </ul>
     </div>
     """

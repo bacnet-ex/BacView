@@ -178,6 +178,24 @@ defmodule BacView.BACnet.Discovery do
     :ok
   end
 
+  @doc """
+  Removes one discovered device and the data cached for it.
+
+  Stops that device's session first so an in-flight load cannot repopulate the
+  cache. Deletes objects, properties, hierarchies, subscriptions, alarms, skip
+  modes, and notification logs for this device only. A later I-Am can discover
+  the device again. This does not send a request to the device on the network.
+  """
+  @spec remove_device(integer()) :: :ok
+  def remove_device(device_id) when is_integer(device_id) and device_id >= 0 do
+    case Process.whereis(__MODULE__) do
+      nil -> do_remove_device(device_id)
+      pid -> GenServer.call(pid, {:remove_device, device_id}, :infinity)
+    end
+
+    :ok
+  end
+
   @spec list_devices() :: [map()]
   def list_devices() do
     if :ets.whereis(@table) == :undefined do
@@ -488,6 +506,13 @@ defmodule BacView.BACnet.Discovery do
   end
 
   @impl true
+  def handle_call({:remove_device, device_id}, _from, state) do
+    do_remove_device(device_id)
+
+    {:reply, :ok,
+     %{state | pending_name_fetches: MapSet.delete(state.pending_name_fetches, device_id)}}
+  end
+
   def handle_call(:cancel_scan, _from, state) do
     if state.scanning and is_pid(state.scan_caller) do
       send(state.scan_caller, {:scan_complete, {:error, :cancelled}})
@@ -1095,6 +1120,30 @@ defmodule BacView.BACnet.Discovery do
     Cache.clear_all_device_data()
     broadcast_devices()
     broadcast_cleared_side_channels()
+  end
+
+  defp do_remove_device(device_id) do
+    # Stop first so a scan inside the session cannot write rows after the delete.
+    DeviceSessionSupervisor.stop(device_id)
+
+    address =
+      case get_device(device_id) do
+        {:ok, device} -> Map.get(device, :address)
+        :error -> nil
+      end
+
+    Cache.clear_device(device_id)
+    share_delete(:address, address, device_id)
+
+    if address do
+      refresh_shared_destination(address)
+    end
+
+    # A detached scan-on-online task can start a new session during the delete.
+    DeviceSessionSupervisor.stop(device_id)
+    broadcast_devices()
+    broadcast_cleared_side_channels()
+    :ok
   end
 
   defp broadcast_devices() do

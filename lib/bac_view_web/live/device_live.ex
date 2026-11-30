@@ -48,6 +48,7 @@ defmodule BacViewWeb.DeviceLive do
   alias BacViewWeb.ObjectSelectionBar
   alias BacViewWeb.ObjectTable
   alias BacViewWeb.ObjectTypeIcon
+  alias BacViewWeb.RemoveDeviceModal
   alias BacViewWeb.ResetPriorityModal
   alias BacViewWeb.StatusFlagsIcons
   alias BacViewWeb.SubscriptionSelectionBar
@@ -1294,7 +1295,10 @@ defmodule BacViewWeb.DeviceLive do
              "open_device_service_modal",
              "close_device_service_modal",
              "device_service_form_change",
-             "execute_device_service"
+             "execute_device_service",
+             "open_remove_device_modal",
+             "close_remove_device_modal",
+             "confirm_remove_devices"
            ] do
     case DeviceServicesHandlers.handle_event(event, params, socket) do
       {:noreply, socket} -> {:noreply, socket}
@@ -3629,6 +3633,14 @@ defmodule BacViewWeb.DeviceLive do
       <DeviceServiceModals.modals
         modal={@device_service_modal}
         busy={@device_service_busy}
+        locale={@locale}
+        locale_version={@locale_version}
+      />
+    <% end %>
+
+    <%= for _ <- [{@locale_version, @remove_device_modal}] do %>
+      <RemoveDeviceModal.modal
+        modal={@remove_device_modal}
         locale={@locale}
         locale_version={@locale_version}
       />

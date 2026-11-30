@@ -179,6 +179,108 @@ defmodule BacView.BACnet.DiscoveryTest do
     end
   end
 
+  describe "remove_device/1" do
+    test "removes one device, its cache, and its session" do
+      BacView.Test.BacnetEtsLock.with_tables(@clear_tables, fn ->
+        removed_id = 9_001_042
+        kept_id = 9_001_043
+        address = {{192, 168, 1, 10}, 47_808}
+
+        :ets.insert(
+          :bacview_devices,
+          {removed_id, %{id: removed_id, instance: removed_id, address: address}}
+        )
+
+        :ets.insert(
+          :bacview_devices,
+          {kept_id, %{id: kept_id, instance: kept_id, address: address}}
+        )
+
+        :ets.insert(:bacview_objects, {removed_id, [%{type: :analog_input, instance: 1}]})
+        :ets.insert(:bacview_objects, {kept_id, [%{type: :analog_value, instance: 2}]})
+
+        :ets.insert(
+          :bacview_properties,
+          {{removed_id, :analog_input, 1}, [%{property: :present_value}]}
+        )
+
+        :ets.insert(
+          :bacview_properties,
+          {{kept_id, :analog_value, 2}, [%{property: :present_value}]}
+        )
+
+        :ets.insert(:bacview_hierarchy, {removed_id, %{roots: []}})
+        :ets.insert(:bacview_hierarchy, {kept_id, %{roots: [:keep]}})
+        :ets.insert(:bacview_name_hierarchy, {removed_id, %{split: nil}})
+        :ets.insert(:bacview_name_hierarchy, {kept_id, %{split: :keep}})
+        :ets.insert(:bacview_validation_skip_modes, {{removed_id, :analog_input, 1}, :value})
+        :ets.insert(:bacview_validation_skip_modes, {{kept_id, :analog_value, 2}, true})
+
+        assert {:ok, pid} = BacView.BACnet.DeviceSessionSupervisor.ensure_session(removed_id)
+        assert Process.alive?(pid)
+
+        assert Discovery.remove_device(removed_id) == :ok
+
+        assert :ets.lookup(:bacview_devices, removed_id) == []
+        assert :ets.lookup(:bacview_objects, removed_id) == []
+        assert :ets.lookup(:bacview_properties, {removed_id, :analog_input, 1}) == []
+        assert :ets.lookup(:bacview_hierarchy, removed_id) == []
+        assert :ets.lookup(:bacview_name_hierarchy, removed_id) == []
+        assert :ets.lookup(:bacview_validation_skip_modes, {removed_id, :analog_input, 1}) == []
+        refute Process.alive?(pid)
+        assert BacView.BACnet.DeviceSessionSupervisor.session_pid(removed_id) == nil
+
+        assert {:ok, kept} = Discovery.get_device(kept_id)
+        assert kept.instance == kept_id
+
+        assert :ets.lookup(:bacview_objects, kept_id) == [
+                 {kept_id, [%{type: :analog_value, instance: 2}]}
+               ]
+
+        assert :ets.lookup(:bacview_hierarchy, kept_id) == [{kept_id, %{roots: [:keep]}}]
+
+        assert :ets.lookup(:bacview_validation_skip_modes, {kept_id, :analog_value, 2}) == [
+                 {{kept_id, :analog_value, 2}, true}
+               ]
+      end)
+    end
+
+    test "drops the shared-destination cap when only one device remains on the address" do
+      previous =
+        Application.get_env(:bacview, :property_read_concurrency_enable_shared_reduction)
+
+      Application.put_env(:bacview, :property_read_concurrency_enable_shared_reduction, true)
+
+      on_exit(fn -> restore_enable_shared_reduction(previous) end)
+
+      BacView.Test.BacnetEtsLock.with_tables(@clear_tables, fn ->
+        address = {{192, 168, 8, 8}, 47_808}
+
+        for id <- [11, 12] do
+          :ets.insert(:bacview_devices, {
+            id,
+            %{
+              id: id,
+              instance: id,
+              address: address,
+              max_concurrency: 1,
+              shared_destination?: true
+            }
+          })
+        end
+
+        :ets.insert(:bacview_device_share, {{:address, address}, MapSet.new([11, 12])})
+
+        assert Discovery.remove_device(11) == :ok
+
+        assert :ets.lookup(:bacview_devices, 11) == []
+        assert {:ok, kept} = Discovery.get_device(12)
+        refute Map.has_key?(kept, :max_concurrency)
+        refute Map.has_key?(kept, :shared_destination?)
+      end)
+    end
+  end
+
   describe "shared destination max_concurrency" do
     setup do
       previous =

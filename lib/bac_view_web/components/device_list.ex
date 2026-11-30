@@ -23,11 +23,16 @@ defmodule BacViewWeb.DeviceList do
   attr(:sort_dir, :atom, default: :asc)
   attr(:device_service_menu, :map, default: nil)
   attr(:device_badge_counts, :map, default: DeviceBadgeCounts.empty())
+  attr(:selected_device_ids, :any, default: MapSet.new())
 
   def device_list(assigns) do
+    selected_device_ids = normalize_selected_ids(assigns.selected_device_ids)
+
     assigns =
-      assign(
-        assigns,
+      assigns
+      |> assign(:selected_device_ids, selected_device_ids)
+      |> assign(:selected_count, MapSet.size(selected_device_ids))
+      |> assign(
         :filtered,
         list_devices(
           assigns.devices,
@@ -110,6 +115,13 @@ defmodule BacViewWeb.DeviceList do
         locale_version={@locale_version}
       />
 
+      <.device_selection_bar
+        :if={@view == :table && @selected_count > 0}
+        count={@selected_count}
+        locale={@locale}
+        locale_version={@locale_version}
+      />
+
       <div :if={@view == :grid && @filtered != []} id="device-list-grid" class="bac-device-grid">
         <.device_card
           :for={device <- @filtered}
@@ -129,6 +141,7 @@ defmodule BacViewWeb.DeviceList do
         sort_by={@sort_by}
         sort_dir={@sort_dir}
         device_service_menu={@device_service_menu}
+        selected_device_ids={@selected_device_ids}
         locale={@locale}
         locale_version={@locale_version}
       />
@@ -235,15 +248,47 @@ defmodule BacViewWeb.DeviceList do
   attr(:sort_by, :string, default: nil)
   attr(:sort_dir, :atom, default: :asc)
   attr(:device_service_menu, :map, default: nil)
+  attr(:selected_device_ids, :any, default: MapSet.new())
   attr(:locale, :string, default: "de")
   attr(:locale_version, :integer, default: 0)
 
   defp device_table(assigns) do
+    selected = normalize_selected_ids(assigns.selected_device_ids)
+    all_selected = all_devices_selected?(selected, assigns.devices)
+
+    assigns =
+      assigns
+      |> assign(:selected_device_ids, selected)
+      |> assign(:all_selected, all_selected)
+      |> assign(:some_selected, some_devices_selected?(selected, assigns.devices, all_selected))
+
     ~H"""
-    <div class="bac-table-wrap">
-      <table class="bac-table" id="device-list-table">
+    <div class="bac-table-wrap bac-table-wrap--device-list">
+      <table class="bac-table bac-table--device-list" id="device-list-table">
+        <colgroup>
+          <col class="bac-device-col-select" />
+          <col class="bac-device-col-name" />
+          <col class="bac-device-col-vendor" />
+          <col class="bac-device-col-address" />
+          <col class="bac-device-col-instance" />
+          <col class="bac-device-col-status" />
+          <col class="bac-device-col-objects" />
+          <col class="bac-device-col-actions" />
+        </colgroup>
         <thead>
           <tr>
+            <th>
+              <input
+                id="device-select-all"
+                type="checkbox"
+                phx-hook="IndeterminateCheckbox"
+                data-indeterminate={to_string(@some_selected)}
+                checked={@all_selected}
+                phx-click="toggle_select_all_devices"
+                class="bac-checkbox"
+                aria-label={t(@locale, @locale_version, "Alle Geräte auswählen")}
+              />
+            </th>
             <th>
               <.sort_header column="name" label={t(@locale, @locale_version, "Name")} sort_by={@sort_by} sort_dir={@sort_dir} />
             </th>
@@ -253,25 +298,43 @@ defmodule BacViewWeb.DeviceList do
             <th>
               <.sort_header column="address" label={t(@locale, @locale_version, "Adresse")} sort_by={@sort_by} sort_dir={@sort_dir} />
             </th>
-            <th>
+            <th class="bac-device-id">
               <.sort_header column="instance" label={t(@locale, @locale_version, "Geräte-ID")} sort_by={@sort_by} sort_dir={@sort_dir} />
             </th>
             <th>
               <.sort_header column="status" label={t(@locale, @locale_version, "Status")} sort_by={@sort_by} sort_dir={@sort_dir} />
             </th>
-            <th>
+            <th class="bac-device-objects">
               <.sort_header column="objects" label={t(@locale, @locale_version, "Objekte")} sort_by={@sort_by} sort_dir={@sort_dir} />
             </th>
-            <th class="w-10" aria-label={t(@locale, @locale_version, "Aktionen")}></th>
+            <th aria-label={t(@locale, @locale_version, "Aktionen")}></th>
           </tr>
         </thead>
         <tbody>
           <tr
             :for={device <- @devices}
             id={"device-row-#{device.id}"}
-            class="bac-row-clickable"
+            class={[
+              "bac-row-clickable",
+              device_selected?(@selected_device_ids, device) && "bac-row-selected"
+            ]}
           >
-            <td class="font-medium text-[var(--bac-text)] max-w-[16rem]">
+            <td
+              id={"device-select-cell-#{device.id}"}
+              phx-click="toggle_device_selection"
+              phx-value-device-id={device.id}
+              class="cursor-pointer"
+            >
+              <input
+                id={"device-select-#{device.id}"}
+                type="checkbox"
+                checked={device_selected?(@selected_device_ids, device)}
+                class="bac-checkbox pointer-events-none"
+                tabindex="-1"
+                aria-label={t(@locale, @locale_version, "Gerät auswählen")}
+              />
+            </td>
+            <td class="font-medium text-[var(--bac-text)]">
               <.link
                 navigate={~p"/devices/#{device.id}"}
                 class="block truncate"
@@ -294,13 +357,13 @@ defmodule BacViewWeb.DeviceList do
                 />
               </span>
             </td>
-            <td class="bac-mono text-xs">{device.instance}</td>
+            <td class="bac-device-id bac-mono text-xs">{device.instance}</td>
             <td>
               <span class={status_badge_class(device.status)}>
                 {status_label(device.status, @locale, @locale_version)}
               </span>
             </td>
-            <td class="bac-text-muted">{object_count_label(device.object_count)}</td>
+            <td class="bac-device-objects bac-text-muted">{object_count_label(device.object_count)}</td>
             <td>
               <DeviceServicesMenu.trigger
                 device_id={device.id}
@@ -343,6 +406,77 @@ defmodule BacViewWeb.DeviceList do
       <p class="bac-empty-state-text">
         {t(@locale, @locale_version, "Passen Sie den Suchbegriff an, um Geräte einzugrenzen.")}
       </p>
+    </div>
+    """
+  end
+
+  attr(:count, :integer, required: true)
+  attr(:locale, :string, default: "de")
+  attr(:locale_version, :integer, default: 0)
+
+  defp device_selection_bar(assigns) do
+    ~H"""
+    <div
+      id="device-selection-bar"
+      class="flex flex-wrap items-center gap-2 px-4 py-2.5 rounded-lg border border-[var(--bac-border)] bg-[var(--bac-surface)]"
+    >
+      <span class="text-sm font-medium text-[var(--bac-text)]">
+        {t(@locale, @locale_version, "%{count} ausgewählt", count: @count)}
+      </span>
+      <div class="flex flex-wrap items-center gap-2 ml-auto">
+        <button
+          type="button"
+          id="device-selection-scan"
+          phx-click="scan_selected_devices"
+          class="bac-btn bac-btn-primary bac-btn-sm"
+        >
+          <.icon name="hero-arrow-path" class="size-4" />
+          {t(@locale, @locale_version, "Gerät scannen")}
+        </button>
+        <button
+          type="button"
+          id="device-selection-time-sync"
+          phx-click="open_selected_device_service_modal"
+          phx-value-service="time_sync"
+          class="bac-btn bac-btn-ghost bac-btn-sm"
+        >
+          {t(@locale, @locale_version, "Zeitsynchronisation")}
+        </button>
+        <button
+          type="button"
+          id="device-selection-dcc"
+          phx-click="open_selected_device_service_modal"
+          phx-value-service="dcc"
+          class="bac-btn bac-btn-ghost bac-btn-sm"
+        >
+          {t(@locale, @locale_version, "Gerätekommunikation steuern")}
+        </button>
+        <button
+          type="button"
+          id="device-selection-reinitialize"
+          phx-click="open_selected_device_service_modal"
+          phx-value-service="reinitialize"
+          class="bac-btn bac-btn-ghost bac-btn-sm"
+        >
+          {t(@locale, @locale_version, "Gerät neu initialisieren")}
+        </button>
+        <button
+          type="button"
+          id="device-selection-remove"
+          phx-click="open_remove_selected_devices_modal"
+          class="bac-btn bac-btn-ghost bac-btn-sm bac-menu-danger"
+        >
+          {t(@locale, @locale_version, "Aus der Liste entfernen")}
+        </button>
+        <button
+          type="button"
+          id="device-selection-clear"
+          phx-click="clear_device_selection"
+          class="bac-btn bac-btn-ghost bac-btn-sm"
+        >
+          {t(@locale, @locale_version, "Auswahl aufheben")}
+        </button>
+      </div>
     </div>
     """
   end
@@ -544,4 +678,19 @@ defmodule BacViewWeb.DeviceList do
 
   defp status_badge_class(_status),
     do: ["bac-badge bac-badge-sm shrink-0", "bac-badge-ghost"]
+
+  defp normalize_selected_ids(%MapSet{} = ids), do: ids
+  defp normalize_selected_ids(_ids), do: MapSet.new()
+
+  defp device_selected?(ids, device), do: MapSet.member?(ids, device.id)
+
+  defp all_devices_selected?(ids, devices) when is_list(devices) do
+    devices != [] and Enum.all?(devices, &device_selected?(ids, &1))
+  end
+
+  defp some_devices_selected?(_ids, _devices, true), do: false
+
+  defp some_devices_selected?(ids, devices, false) do
+    Enum.any?(devices, &device_selected?(ids, &1))
+  end
 end

@@ -25,6 +25,9 @@ defmodule BacViewWeb.DeviceServiceModals do
               <h2 class="font-semibold text-base mt-0.5">
                 {modal_title(@modal.type, @locale, @locale_version)}
               </h2>
+              <p :if={modal_device_count(@modal) > 1} class="text-sm bac-text-muted mt-1">
+                {t(@locale, @locale_version, "Für %{count} Geräte", count: modal_device_count(@modal))}
+              </p>
             </div>
             <button
               type="button"
@@ -241,4 +244,7 @@ defmodule BacViewWeb.DeviceServiceModals do
   defp modal_title(_time_sync, locale, v), do: BacViewWeb.GettextLC.t(locale, v, "Gerätedienst")
 
   defp modal_subtitle(_type, locale, v), do: BacViewWeb.GettextLC.t(locale, v, "Gerätedienst")
+
+  defp modal_device_count(%{device_ids: ids}) when is_list(ids), do: length(ids)
+  defp modal_device_count(_modal), do: 1
 end
