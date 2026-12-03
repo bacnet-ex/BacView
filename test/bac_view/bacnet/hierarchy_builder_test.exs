@@ -1,6 +1,7 @@
 defmodule BacView.BACnet.HierarchyBuilderTest do
   use ExUnit.Case, async: true
 
+  alias BACnet.Protocol.BACnetArray
   alias BACnet.Protocol.DeviceObjectRef
   alias BACnet.Protocol.ObjectIdentifier
   alias BacView.BACnet.HierarchyBuilder
@@ -56,6 +57,43 @@ defmodule BacView.BACnet.HierarchyBuilderTest do
     assert floor_sv.node_subtype == "Ground Floor"
     assert Enum.any?(root.children, &(&1.type == :structured_view and &1.instance == 2))
     assert Enum.any?(root.children, &(&1.type == :analog_input and &1.annotation == "Temp"))
+  end
+
+  test "reads subordinate arrays and keeps annotations aligned across empty slots" do
+    root_oid = %ObjectIdentifier{type: :structured_view, instance: 1}
+    floor_oid = %ObjectIdentifier{type: :structured_view, instance: 2}
+    temp_oid = %ObjectIdentifier{type: :analog_input, instance: 10}
+    empty_oid = %ObjectIdentifier{type: :analog_input, instance: 4_194_303}
+
+    root_sv = %{
+      object_name: "Building",
+      subordinate_list:
+        BACnetArray.from_list([
+          %DeviceObjectRef{device_identifier: nil, object_identifier: floor_oid},
+          %DeviceObjectRef{device_identifier: nil, object_identifier: empty_oid},
+          %DeviceObjectRef{device_identifier: nil, object_identifier: temp_oid}
+        ]),
+      subordinate_annotations: BACnetArray.from_list(["Floor", "Unused", "Temp"])
+    }
+
+    scanned = [
+      {root_oid, root_sv},
+      {floor_oid, %{object_name: "Floor 1", subordinate_list: BACnetArray.new()}},
+      {temp_oid, %{object_name: "Room Temp"}}
+    ]
+
+    objects = [
+      %{type: :structured_view, instance: 1, name: "Building", type_label: "SV"},
+      %{type: :structured_view, instance: 2, name: "Floor 1", type_label: "SV"},
+      %{type: :analog_input, instance: 10, name: "Room Temp", type_label: "AI"}
+    ]
+
+    [root] = HierarchyBuilder.build(scanned, objects).roots
+
+    assert Enum.map(root.children, &{&1.name, &1.annotation}) == [
+             {"Floor 1", "Floor"},
+             {"Room Temp", "Temp"}
+           ]
   end
 
   test "sorts structured views before other objects alphanumerically at each level" do

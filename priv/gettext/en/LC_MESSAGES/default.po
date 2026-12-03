@@ -111,6 +111,9 @@ msgstr "0 = unknown (auto-learn). 1–65534 = configured."
 msgid "0 Geräte"
 msgstr "0 devices"
 
+msgid "1 ist die höchste Priorität."
+msgstr "1 is the highest priority."
+
 msgid "24h-Format: HH:MM, HH:MM:SS oder HH:MM:SS.hh (00:00–23:59:59.99)"
 msgstr "24h format: HH:MM, HH:MM:SS or HH:MM:SS.hh (00:00–23:59:59.99)"
 
@@ -306,6 +309,9 @@ msgstr "Split mode"
 msgid "Aus allen Meldungsklassen entfernt."
 msgstr "Removed from all notification classes."
 
+msgid "Aus dem Wochenplan"
+msgstr "From the weekly schedule"
+
 msgid "Aus der Liste entfernen"
 msgstr "Remove from list"
 
@@ -317,6 +323,18 @@ msgstr "Execute"
 
 msgid "Ausgewählte kündigen"
 msgstr "Cancel selected"
+
+msgid "Ausnahme"
+msgstr "Exception"
+
+msgid "Ausnahme Priorität"
+msgstr "Exception priority"
+
+msgid "Ausnahme bearbeiten"
+msgstr "Edit exception"
+
+msgid "Ausnahme löschen"
+msgstr "Delete exception"
 
 msgid "Ausser Betrieb"
 msgstr "Out of service"
@@ -570,6 +588,12 @@ msgstr "Cold start"
 msgid "Das COV-Abonnement konnte nicht eingerichtet werden."
 msgstr "The COV subscription could not be set up."
 
+msgid "Das Enddatum liegt vor dem Startdatum."
+msgstr "The end date is before the start date."
+
+msgid "Das Ende muss nach dem Start liegen."
+msgstr "The end must be after the start."
+
 msgid "Das Exportformat ist ungültig."
 msgstr "The export format is invalid."
 
@@ -633,11 +657,29 @@ msgstr "File transfer"
 msgid "Datensatz-Zugriff"
 msgstr "Record access"
 
+msgid "Datumsmuster"
+msgstr "Date pattern"
+
 msgid "Dauer (Minuten, leer = unbegrenzt)"
 msgstr "Duration (minutes, empty = indefinite)"
 
 msgid "Der Anfrage fehlen erforderliche Parameter."
 msgstr "The request is missing required parameters."
+
+msgid "Der Ausnahmeplan fehlt. Ausnahmeänderungen können nicht geschrieben werden."
+msgstr "The exception schedule is missing. Exception changes cannot be written."
+
+msgid "Der Ausnahmeplan hat ein Format, das der Kalender nicht bearbeiten kann."
+msgstr "The exception schedule has a format the calendar cannot edit."
+
+msgid "Der Ausnahmeplan ist auf diesem Objekt nicht vorhanden. Ausnahmen können nicht gespeichert werden."
+msgstr "This object has no exception schedule. Exceptions cannot be saved."
+
+msgid "Der Ausnahmeplan kann nicht geschrieben werden, weil sein Format nicht unterstützt wird."
+msgstr "The exception schedule cannot be written because its format is not supported."
+
+msgid "Der Eintrag wurde nicht gefunden."
+msgstr "The entry was not found."
 
 msgid "Der Wert liegt ausserhalb des erlaubten Bereichs."
 msgstr "The value is outside the allowed range."
@@ -672,6 +714,9 @@ msgstr "The property is unknown to the device."
 msgid "Die Eigenschaftsliste des Objekts konnte nicht gelesen werden."
 msgstr "The object's property list could not be read."
 
+msgid "Die Priorität muss zwischen 1 und 16 liegen."
+msgstr "Priority must be between 1 and 16."
+
 msgid "Die ausgewählten Geräte und die dazu gespeicherten Daten aus der Liste entfernen? Die Geräte im Netzwerk bleiben unverändert."
 msgstr "Remove the selected devices and their stored data from the list? The devices on the network stay unchanged."
 
@@ -689,6 +734,12 @@ msgstr "Tuesday"
 
 msgid "Dienstfehler"
 msgstr "Service error"
+
+msgid "Diese Ausnahme aus dem Entwurf entfernen?"
+msgstr "Remove this exception from the draft?"
+
+msgid "Diese Ausnahme hat keinen bearbeitbaren Zeitraum."
+msgstr "This exception has no editable period."
 
 msgid "Diese Ebene und alle Unterebenen ein-/ausklappen"
 msgstr "Expand/collapse this level and all nested levels"
@@ -725,6 +776,9 @@ msgstr "This structure type cannot be written yet"
 
 msgid "Dieses Gerät und die dazu gespeicherten Daten aus der Liste entfernen? Das Gerät im Netzwerk bleibt unverändert."
 msgstr "Remove this device and its stored data from the list? The device on the network is left unchanged."
+
+msgid "Dieses Zeitfenster aus dem Entwurf entfernen?"
+msgstr "Remove this time window from the draft?"
 
 msgid "Diskrete Wertänderung"
 msgstr "Discrete value change"
@@ -855,6 +909,9 @@ msgstr "Add entry"
 msgid "Eintrag in die Empfängerliste fehlgeschlagen."
 msgstr "Failed to enroll in recipient list."
 
+msgid "Eintrag zur Ausnahme %{label} hinzufügen"
+msgstr "Add an entry to exception %{label}"
+
 msgid "Eintragsform unbekannt. Wechseln Sie zu JSON und fügen Sie ein Beispiel-Element ein."
 msgstr "Unknown entry shape. Switch to JSON and add a sample element."
 
@@ -869,6 +926,12 @@ msgstr "Remove recipient list"
 
 msgid "Enable/Disable"
 msgstr "Enable/Disable"
+
+msgid "Enddatum"
+msgstr "End date"
+
+msgid "Endzeit"
+msgstr "End time"
 
 msgid "Entdeckt"
 msgstr "Discovered"
@@ -1116,6 +1179,9 @@ msgstr "Protected property cannot be written (%{property})."
 msgid "Grenzwert"
 msgstr "Limit"
 
+msgid "Größe unbekannt"
+msgstr "Size unknown"
+
 msgid "Hell"
 msgstr "Light"
 
@@ -1130,6 +1196,9 @@ msgstr "Vendor ID (optional)"
 
 msgid "Herunterladen"
 msgstr "Download"
+
+msgid "Heute"
+msgstr "Today"
 
 msgid "Hex z. B. 41:42:00"
 msgstr "Hex e.g. 41:42:00"
@@ -1193,6 +1262,12 @@ msgstr "Yes"
 
 msgid "Kacheln"
 msgstr "Tiles"
+
+msgid "Kalender"
+msgstr "Calendar"
+
+msgid "Kalender %{id}"
+msgstr "Calendar %{id}"
 
 msgid "Kein Objekt zum Schreiben ausgewählt."
 msgstr "No object selected for writing."
@@ -1392,6 +1467,9 @@ msgstr "Local BACnet encoding of the value failed: %{detail}"
 msgid "Lokale Zeit"
 msgstr "Local time"
 
+msgid "Löschen"
+msgstr "Delete"
+
 msgid "MS/TP-Adresse"
 msgstr "MS/TP address"
 
@@ -1512,6 +1590,15 @@ msgstr "Restart"
 msgid "Neu starten & speichern"
 msgstr "Restart & save"
 
+msgid "Neue Ausnahme"
+msgstr "New exception"
+
+msgid "Neue Ausnahme für %{date}"
+msgstr "New exception for %{date}"
+
+msgid "Neuer Eintrag in der Ausnahme erstellen"
+msgstr "Create a new exception entry"
+
 msgid "Neuer Wert"
 msgstr "New value"
 
@@ -1583,6 +1670,12 @@ msgstr "Read only"
 
 msgid "Nur primitive unbekannte Eigenschaften können bearbeitet werden."
 msgstr "Only primitive unknown properties can be edited."
+
+msgid "Nächste Woche"
+msgstr "Next week"
+
+msgid "OK"
+msgstr "OK"
 
 msgid "Obergrenze"
 msgstr "High limit"
@@ -1656,6 +1749,9 @@ msgstr "Optional instance range for Who-Is (0–4194303)."
 msgid "Ordner und Unterobjekte auswählen"
 msgstr "Select folder and sub-objects"
 
+msgid "P%{priority}"
+msgstr "P%{priority}"
+
 msgid "PEM-Datei ist grösser als 64 KiB."
 msgstr "PEM file exceeds 64 KiB."
 
@@ -1703,6 +1799,9 @@ msgstr "Primary hub connected"
 
 msgid "Priorität"
 msgstr "Priority"
+
+msgid "Priorität %{priority}"
+msgstr "Priority %{priority}"
 
 msgid "Priorität %{priority} bei ausgewählten commandable Objekten zurücksetzen (NULL)"
 msgstr "Reset priority %{priority} on selected commandable objects (NULL)"
@@ -1881,8 +1980,14 @@ msgstr "Stack restart failed: %{detail}"
 msgid "Standard"
 msgstr "Default"
 
+msgid "Startdatum"
+msgstr "Start date"
+
 msgid "Starten Sie einen Netzwerkscan in der Seitenleiste, um BACnet-Geräte zu entdecken."
 msgstr "Start a network scan in the sidebar to discover BACnet devices."
+
+msgid "Startzeit"
+msgstr "Start time"
 
 msgid "State Texts mit exportieren"
 msgstr "Include state texts"
@@ -2124,8 +2229,14 @@ msgstr "Invalid value for the scheduled data type."
 msgid "Ungültiger Wert: %{reason}"
 msgstr "Invalid value: %{reason}"
 
+msgid "Ungültiger Wochentag."
+msgstr "Invalid weekday."
+
 msgid "Ungültiger Zeitraum. Bitte Start- und Endzeit prüfen."
 msgstr "Invalid time range. Please check start and end time."
+
+msgid "Ungültiges Datum."
+msgstr "Invalid date."
 
 msgid "Ungültiges Encoding."
 msgstr "Invalid encoding."
@@ -2184,6 +2295,9 @@ msgstr "Use “Download” to save the file."
 msgid "Von"
 msgstr "From"
 
+msgid "Vorherige Woche"
+msgstr "Previous week"
+
 msgid "Vorschau gekürzt"
 msgstr "Preview truncated"
 
@@ -2235,11 +2349,32 @@ msgstr "Loading"
 msgid "Wird nachgelesen…"
 msgstr "Re-reading…"
 
+msgid "Woche"
+msgstr "Week"
+
+msgid "Woche %{week}"
+msgstr "Week %{week}"
+
+msgid "Wochenereignis bearbeiten"
+msgstr "Edit weekly event"
+
+msgid "Wochenereignis erstellen"
+msgstr "Create weekly event"
+
 msgid "Wochenplan bearbeiten"
 msgstr "Edit weekly schedule"
 
+msgid "Wochenplan geschrieben."
+msgstr "Weekly schedule written."
+
+msgid "Wochenplan und Ausnahmeplan geschrieben."
+msgstr "Weekly schedule and exception schedule written."
+
 msgid "Wochenplan-Einträge erlauben nur primitive BACnet-Werte (z. B. REAL, BOOLEAN, ENUMERATED)."
 msgstr "Weekly schedule entries only allow primitive BACnet values (e.g. REAL, BOOLEAN, ENUMERATED)."
+
+msgid "Wochentag"
+msgstr "Weekday"
 
 msgid "Wochentage"
 msgstr "Weekdays"
@@ -2250,11 +2385,20 @@ msgstr "Root"
 msgid "Wählen Sie ein Objekt aus der Liste."
 msgstr "Select an object from the list."
 
+msgid "Wöchentlich wiederholen"
+msgstr "Repeat weekly"
+
 msgid "Zeichenpositionen"
 msgstr "Character positions"
 
 msgid "Zeit"
 msgstr "Time"
+
+msgid "Zeitfenster"
+msgstr "Time window"
+
+msgid "Zeitfenster bearbeiten"
+msgstr "Edit time window"
 
 msgid "Zeitfenster entfernen"
 msgstr "Remove time window"
@@ -2262,8 +2406,14 @@ msgstr "Remove time window"
 msgid "Zeitfenster hinzufügen"
 msgstr "Add time window"
 
+msgid "Zeitfenster löschen"
+msgstr "Delete time window"
+
 msgid "Zeitmodus"
 msgstr "Time mode"
+
+msgid "Zeitplan erstellen"
+msgstr "Create schedule"
 
 msgid "Zeitsynchronisation"
 msgstr "Time synchronization"
@@ -2285,6 +2435,9 @@ msgstr "Device communication timed out."
 
 msgid "Zertifikat gültig bis %{date}"
 msgstr "Certificate expires %{date}"
+
+msgid "Ziehe auf einer freien Fläche, um ein Zeitfenster anzulegen. Liegt eine Ausnahme auf dem Tag, landet es in der höchsten Ausnahme. Einträge lassen sich verschieben und an den Rändern anpassen. Ein Rechtsklick legt eine Ausnahme an oder ergänzt eine bestehende."
+msgstr "Drag on an empty area to create a time window. If an exception covers the day, it is added to the highest-priority exception. Entries can be moved and resized at their edges. Right-click to add an exception or extend an existing one."
 
 msgid "Ziel"
 msgstr "Destination"
@@ -2379,11 +2532,17 @@ msgstr "expected non-negative integer (Enumerated)"
 msgid "erwartet true/false"
 msgstr "expected true/false"
 
+msgid "gerade Monate"
+msgstr "even months"
+
 msgid "inaktiv"
 msgstr "inactive"
 
 msgid "keine passende Funktion %{mfa}"
 msgstr "no matching function %{mfa}"
+
+msgid "letzte 7 Tage"
+msgstr "last 7 days"
 
 msgid "reduzierte Validierung"
 msgstr "reduced validation"
@@ -2393,6 +2552,9 @@ msgstr "true or false"
 
 msgid "unbegrenzt"
 msgstr "indefinite"
+
+msgid "ungerade Monate"
+msgstr "odd months"
 
 msgid "z. B. 21.5"
 msgstr "e.g. 21.5"

@@ -190,7 +190,7 @@ defmodule BacView.BACnet.FileTransfer do
   @doc "Extracts file metadata from property rows."
   @spec file_metadata([map()]) :: %{
           stream_access: boolean(),
-          file_size: non_neg_integer() | nil,
+          file_size: non_neg_integer() | :unknown | nil,
           read_only: boolean()
         }
   def file_metadata(properties) when is_list(properties) do

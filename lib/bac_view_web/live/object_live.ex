@@ -17,6 +17,7 @@ defmodule BacViewWeb.ObjectLive do
   alias BacView.BACnet.Protocol.BinaryPV
   alias BacView.BACnet.Protocol.ComplexPropertyEditor
   alias BacView.BACnet.Protocol.ErrorMessage
+  alias BacView.BACnet.Protocol.ExceptionScheduleEditor
   alias BacView.BACnet.Protocol.MultistateState
   alias BacView.BACnet.Protocol.PropertyDisplay
   alias BacView.BACnet.Protocol.PropertyFormatter
@@ -44,6 +45,7 @@ defmodule BacViewWeb.ObjectLive do
   alias BacViewWeb.LogViewerLive
   alias BacViewWeb.LogViewerModal
   alias BacViewWeb.ObjectDetail
+  alias BacViewWeb.ScheduleCalendarHandlers
   alias BacViewWeb.TrendLogChartModal
   alias BacViewWeb.WriteFormParams
   alias BacViewWeb.WritePropertyModal
@@ -632,7 +634,19 @@ defmodule BacViewWeb.ObjectLive do
 
   @impl true
   def handle_event("close_write_property_modal", _params, socket) do
-    {:noreply, assign(socket, :write_property_modal, nil)}
+    {:noreply, close_write_property_modal(socket)}
+  end
+
+  @impl true
+  def handle_event("schedule_calendar_" <> _rest = event, params, socket) do
+    case socket.assigns.write_property_modal do
+      %{editor: :weekly_schedule} = modal ->
+        updated = ScheduleCalendarHandlers.apply(event, params, modal)
+        {:noreply, assign(socket, :write_property_modal, updated)}
+
+      _modal ->
+        {:noreply, socket}
+    end
   end
 
   @impl true
@@ -720,42 +734,19 @@ defmodule BacViewWeb.ObjectLive do
 
   @impl true
   def handle_event("toggle_weekly_schedule_mode", %{"mode" => mode}, socket) do
-    target_mode = if mode == "json", do: :json, else: :weekdays
+    target_mode =
+      case mode do
+        "json" -> :json
+        "calendar" -> :calendar
+        _mode -> :weekdays
+      end
 
     case socket.assigns.write_property_modal do
-      %{editor: :weekly_schedule, property: prop} = modal ->
+      %{editor: :weekly_schedule} = modal ->
         updated_modal =
-          case target_mode do
-            :json ->
-              case weekly_schedule_to_json(modal) do
-                {:ok, json} ->
-                  %{
-                    modal
-                    | mode: :json,
-                      draft_json: json,
-                      json_error: nil,
-                      field_error: nil
-                  }
-
-                {:error, reason} ->
-                  %{modal | mode: :weekdays, field_error: format_editor_error(reason)}
-              end
-
-            :weekdays ->
-              case weekly_schedule_from_json(modal, prop) do
-                {:ok, draft} ->
-                  %{
-                    modal
-                    | mode: :weekdays,
-                      draft: draft,
-                      field_error: nil,
-                      json_error: nil
-                  }
-
-                {:error, reason} ->
-                  %{modal | json_error: format_editor_error(reason)}
-              end
-          end
+          modal
+          |> ScheduleCalendarHandlers.switch_mode(target_mode)
+          |> format_schedule_mode_errors()
 
         {:noreply, assign(socket, :write_property_modal, updated_modal)}
 
@@ -996,6 +987,15 @@ defmodule BacViewWeb.ObjectLive do
   @impl true
   def handle_event("write_property_modal", _params, socket) do
     case socket.assigns.write_property_modal do
+      %{editor: :weekly_schedule, calendar_confirm: %{} = _confirm} ->
+        {:noreply, socket}
+
+      %{editor: :weekly_schedule, calendar_dialog: %{} = _dialog} ->
+        {:noreply, socket}
+
+      %{editor: :weekly_schedule} = modal ->
+        write_weekly_schedule_modal(socket, modal)
+
       %{property: prop} = modal ->
         priority = socket.assigns.write_priority
 
@@ -1606,7 +1606,7 @@ defmodule BacViewWeb.ObjectLive do
     ArgumentError -> {:ok, prop}
   end
 
-  defp do_write_property(socket, property, value, priority) do
+  defp do_write_property(socket, property, value, priority, write_opts \\ []) do
     object = socket.assigns.object
     object_id = socket.assigns.object_id
     device_id = socket.assigns.device_id
@@ -1621,19 +1621,12 @@ defmodule BacViewWeb.ObjectLive do
       with :ok <- DeviceSession.write_property(device_id, object_id, property, value, opts),
            {:ok, read_result} <-
              read_back_property(device_id, object_id, property, value, object, priority) do
-        message =
-          if value == nil do
-            gt("Priorität %{priority} zurückgesetzt (null).", priority: priority)
-          else
-            gt("Eigenschaft erfolgreich geschrieben.")
-          end
-
         {:ok,
          socket
          |> assign(:writing_property, nil)
          |> apply_write_result(property, read_result)
          |> maybe_sync_status_flags_after_present_value_write(property)
-         |> put_flash(:info, message)}
+         |> maybe_flash_write(value, priority, write_opts)}
       else
         {:error, {:read_back_failed, _socket}} = err ->
           err
@@ -1644,6 +1637,29 @@ defmodule BacViewWeb.ObjectLive do
         {:error, reason} ->
           {:error, {:write_failed, reason}}
       end
+    end
+  end
+
+  defp maybe_flash_write(socket, value, priority, write_opts) when is_list(write_opts) do
+    silent? = Keyword.get(write_opts, :silent) == true
+    custom = Keyword.get(write_opts, :message)
+
+    cond do
+      silent? ->
+        socket
+
+      is_binary(custom) ->
+        put_flash(socket, :info, custom)
+
+      value == nil ->
+        put_flash(
+          socket,
+          :info,
+          gt("Priorität %{priority} zurückgesetzt (null).", priority: priority)
+        )
+
+      true ->
+        put_flash(socket, :info, gt("Eigenschaft erfolgreich geschrieben."))
     end
   end
 
@@ -2015,11 +2031,12 @@ defmodule BacViewWeb.ObjectLive do
 
   defp decode_write_property_modal(%{
          editor: :weekly_schedule,
-         mode: :weekdays,
+         mode: mode,
          draft: draft,
          value_kind: value_kind,
          property: prop
-       }) do
+       })
+       when mode in [:weekdays, :calendar] do
     WeeklyScheduleEditor.to_bacnet(draft, prop.value, value_kind)
   end
 
@@ -2139,9 +2156,16 @@ defmodule BacViewWeb.ObjectLive do
         |> WeeklyScheduleEditor.from_bacnet()
         |> WeeklyScheduleEditor.align_entry_value_kinds(value_kind)
 
+      calendar =
+        ScheduleCalendarHandlers.initial_calendar(
+          socket.assigns.properties,
+          socket.assigns.device_id,
+          value_kind
+        )
+
       case WeeklyScheduleEditor.encode_json(prop.value) do
         {:ok, draft_json} ->
-          %{
+          Map.merge(calendar, %{
             editor: :weekly_schedule,
             property: prop,
             mode: :weekdays,
@@ -2152,10 +2176,10 @@ defmodule BacViewWeb.ObjectLive do
             field_error: nil,
             json_error: nil,
             submit_error: nil
-          }
+          })
 
         {:error, reason} ->
-          %{
+          Map.merge(calendar, %{
             editor: :weekly_schedule,
             property: prop,
             mode: :json,
@@ -2166,7 +2190,7 @@ defmodule BacViewWeb.ObjectLive do
             field_error: format_editor_error(reason),
             json_error: nil,
             submit_error: nil
-          }
+          })
       end
     else
       build_generic_write_property_modal(socket, prop)
@@ -2282,15 +2306,134 @@ defmodule BacViewWeb.ObjectLive do
      })}
   end
 
-  defp weekly_schedule_to_json(%{draft: draft, value_kind: value_kind, property: prop}) do
-    with {:ok, array} <- WeeklyScheduleEditor.to_bacnet(draft, prop.value, value_kind) do
-      WeeklyScheduleEditor.encode_json(array)
+  defp close_write_property_modal(socket) do
+    case socket.assigns.write_property_modal do
+      %{editor: :weekly_schedule, calendar_confirm: %{} = _confirm} = modal ->
+        assign(socket, :write_property_modal, %{modal | calendar_confirm: nil})
+
+      %{editor: :weekly_schedule, calendar_dialog: %{} = _dialog} = modal ->
+        assign(socket, :write_property_modal, %{modal | calendar_dialog: nil})
+
+      %{editor: :weekly_schedule, calendar_menu: %{} = _menu} = modal ->
+        assign(socket, :write_property_modal, %{modal | calendar_menu: nil})
+
+      _modal ->
+        assign(socket, :write_property_modal, nil)
     end
   end
 
-  defp weekly_schedule_from_json(%{draft_json: json}, prop) do
-    with {:ok, array} <- WeeklyScheduleEditor.decode_json(json, prop.value) do
-      {:ok, WeeklyScheduleEditor.from_bacnet(array)}
+  defp write_weekly_schedule_modal(socket, modal) do
+    priority = socket.assigns.write_priority
+    changed? = ScheduleCalendarHandlers.exception_changed?(modal)
+    write_opts = if changed?, do: [silent: true], else: []
+
+    with :ok <- ScheduleCalendarHandlers.exception_ready?(modal),
+         {:ok, property} <- parse_property(modal.property.property),
+         {:ok, parsed} <- decode_write_property_modal(modal),
+         {:ok, socket} <- do_write_property(socket, property, parsed, priority, write_opts),
+         {:ok, socket} <- write_changed_exception(socket, modal, priority, changed?) do
+      {:noreply, assign(socket, :write_property_modal, nil)}
+    else
+      {:error, :missing_exception_schedule} ->
+        {:noreply,
+         put_modal_submit_error(
+           socket,
+           gt("Der Ausnahmeplan fehlt. Ausnahmeänderungen können nicht geschrieben werden.")
+         )}
+
+      {:error, :unsupported_exception_schedule} ->
+        {:noreply,
+         put_modal_submit_error(
+           socket,
+           gt(
+             "Der Ausnahmeplan kann nicht geschrieben werden, weil sein Format nicht unterstützt wird."
+           )
+         )}
+
+      {:error, :empty_value} ->
+        {:noreply, put_modal_submit_error(socket, gt("Bitte einen Wert eingeben."))}
+
+      {:error, :invalid_atom} ->
+        {:noreply, put_modal_submit_error(socket, gt("Ungültiger Enum-Wert im JSON."))}
+
+      {:error, %Jason.DecodeError{}} ->
+        {:noreply, put_modal_submit_error(socket, gt("Ungültiges JSON."))}
+
+      {:error, {:exception_after_weekly, {:write_failed, reason}}} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gt("Wochenplan geschrieben."))
+         |> modal_action_failed(:write_property, reason)}
+
+      {:error, {:exception_after_weekly, {:read_back_failed, reason}}} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gt("Wochenplan geschrieben."))
+         |> modal_action_failed(:read_back_property, reason)}
+
+      {:error, {:exception_after_weekly, {:verify_mismatch, property, _written, read}}} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gt("Wochenplan geschrieben."))
+         |> modal_verify_mismatch(property, read)}
+
+      {:error, {:exception_after_weekly, reason}} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gt("Wochenplan geschrieben."))
+         |> assign(:writing_property, nil)
+         |> put_modal_submit_error(
+           gt("Ungültiger Wert: %{reason}", reason: format_editor_error(reason))
+         )}
+
+      {:error, {:write_failed, reason}} ->
+        {:noreply, modal_action_failed(socket, :write_property, reason)}
+
+      {:error, {:read_back_failed, reason}} ->
+        {:noreply, modal_action_failed(socket, :read_back_property, reason)}
+
+      {:error, {:verify_mismatch, property, _written, read}} ->
+        {:noreply, modal_verify_mismatch(socket, property, read)}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign(:writing_property, nil)
+         |> put_modal_submit_error(
+           gt("Ungültiger Wert: %{reason}", reason: format_editor_error(reason))
+         )}
+    end
+  end
+
+  defp write_changed_exception(socket, _modal, _priority, false), do: {:ok, socket}
+
+  defp write_changed_exception(socket, modal, priority, true) do
+    case ExceptionScheduleEditor.to_bacnet(modal.exception_draft, modal.value_kind) do
+      {:ok, events} ->
+        case do_write_property(socket, :exception_schedule, events, priority,
+               message: gt("Wochenplan und Ausnahmeplan geschrieben.")
+             ) do
+          {:ok, socket} -> {:ok, socket}
+          {:error, reason} -> {:error, {:exception_after_weekly, reason}}
+        end
+
+      {:error, reason} ->
+        {:error, {:exception_after_weekly, reason}}
+    end
+  end
+
+  defp format_schedule_mode_errors(modal) do
+    modal
+    |> format_schedule_mode_error(:field_error)
+    |> format_schedule_mode_error(:json_error)
+  end
+
+  defp format_schedule_mode_error(modal, key) do
+    case Map.get(modal, key) do
+      nil -> modal
+      message when is_binary(message) -> modal
+      %Jason.DecodeError{} -> Map.put(modal, key, gt("Ungültiges JSON."))
+      reason -> Map.put(modal, key, format_editor_error(reason))
     end
   end
 
@@ -2668,6 +2811,14 @@ defmodule BacViewWeb.ObjectLive do
       field_error={@write_property_modal.field_error}
       json_error={@write_property_modal.json_error}
       submit_error={@write_property_modal.submit_error}
+      exception_draft={@write_property_modal.exception_draft}
+      exception_error={@write_property_modal.exception_error}
+      exception_calendars={@write_property_modal.exception_calendars}
+      schedule_default={@write_property_modal.schedule_default}
+      calendar_week={@write_property_modal.calendar_week}
+      calendar_menu={@write_property_modal.calendar_menu}
+      calendar_dialog={@write_property_modal.calendar_dialog}
+      calendar_confirm={Map.get(@write_property_modal, :calendar_confirm)}
       write_priority={@write_priority}
       writing={@writing_property == @write_property_modal.property.property}
       locale={@locale}

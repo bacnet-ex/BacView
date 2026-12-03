@@ -16,8 +16,11 @@ defmodule BacViewWeb.FileTransferPanel do
           <p class="bac-section-title">{t(@locale, @locale_version, "Dateiübertragung")}</p>
           <p class="text-xs bac-text-faint mt-0.5">
             {access_label(@metadata.stream_access, @locale, @locale_version)}
-            <span :if={@metadata.file_size}>
+            <span :if={is_integer(@metadata.file_size)}>
               · {t(@locale, @locale_version, "%{size} Bytes", size: @metadata.file_size)}
+            </span>
+            <span :if={@metadata.file_size == :unknown}>
+              · {t(@locale, @locale_version, "Größe unbekannt")}
             </span>
             <span :if={@metadata.read_only}>
               · {t(@locale, @locale_version, "Schreibgeschützt")}

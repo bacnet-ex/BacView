@@ -3,6 +3,15 @@ defmodule BacView.BACnet.FileTransferTest do
 
   alias BacView.BACnet.FileTransfer
 
+  describe "file_metadata/1" do
+    test "keeps an integer size and an unknown size" do
+      assert FileTransfer.file_metadata([%{property: :file_size, value: 12}]).file_size == 12
+
+      assert FileTransfer.file_metadata([%{property: :file_size, value: :unknown}]).file_size ==
+               :unknown
+    end
+  end
+
   describe "printable_text?/1" do
     test "accepts empty and plain text" do
       assert FileTransfer.printable_text?("")

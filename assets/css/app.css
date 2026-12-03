@@ -1665,6 +1665,554 @@ body.bac-col-resizing * {
   max-width: 32rem;
 }
 
+/* Seven weekday tabs (label plus entry count) at the weekly-schedule editor size. */
+.bac-modal.bac-modal-weekly {
+  max-width: 60rem;
+}
+
+.bac-modal.bac-modal-calendar {
+  width: min(96rem, calc(100vw - 2rem));
+  max-width: min(96rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  display: flex;
+  flex-direction: column;
+}
+
+.bac-modal.bac-modal-calendar .bac-modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  flex: 1 1 auto;
+}
+
+.bac-cal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.bac-cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bac-cal-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--bac-border-strong);
+  border-radius: var(--bac-radius-sm);
+  background: var(--bac-bg-elevated);
+}
+
+.bac-cal-head-row,
+.bac-cal-table {
+  display: grid;
+  grid-template-columns: 4.5rem repeat(7, minmax(5.5rem, 1fr));
+}
+
+.bac-cal-head-row,
+.bac-cal-scroll {
+  min-width: 46rem;
+  scrollbar-gutter: stable;
+}
+
+.bac-cal-head-row {
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: var(--bac-surface);
+}
+
+.bac-cal-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--bac-bg-elevated);
+}
+
+.bac-cal-table {
+  width: 100%;
+  grid-template-rows: auto auto;
+}
+
+.bac-cal-corner {
+  grid-column: 1;
+  background: var(--bac-surface);
+  border-bottom: 1px solid var(--bac-border);
+}
+
+.bac-cal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.25rem;
+  border-bottom: 1px solid var(--bac-border);
+  border-left: 1px solid var(--bac-border);
+  background: var(--bac-surface);
+  font-size: 0.75rem;
+  color: var(--bac-text-muted);
+}
+
+.bac-cal-head.is-today {
+  color: var(--bac-accent);
+}
+
+.bac-cal-head-day {
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--bac-text);
+}
+
+.bac-cal-head.is-today .bac-cal-head-day {
+  color: var(--bac-accent);
+}
+
+.bac-cal-exception-label,
+.bac-cal-exception {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  grid-row: 1;
+  min-height: 1.7rem;
+  border-bottom: 1px solid var(--bac-border);
+  background: var(--bac-surface);
+  font-size: 0.68rem;
+}
+
+.bac-cal-exception-label {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 0.35rem;
+  color: var(--bac-text-faint);
+}
+
+.bac-cal-exception {
+  display: flex;
+  align-items: center;
+  padding: 0.15rem 0.35rem;
+  border-left: 1px solid var(--bac-border);
+  color: var(--bac-text);
+}
+
+.bac-cal-exception-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bac-cal-exception-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: clip;
+  cursor: pointer;
+}
+
+.bac-cal-exception-caption {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 0.15rem;
+}
+
+.bac-cal-exception-priority {
+  flex: 0 0 auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bac-cal-exception-delete {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 0.15rem;
+  border: 0;
+  border-radius: 0.2rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.bac-cal-exception-delete:hover {
+  background: color-mix(in oklch, var(--bac-text) 14%, transparent);
+}
+
+.bac-cal-gutter,
+.bac-cal-grid {
+  grid-row: 2;
+  position: relative;
+  height: 42rem;
+}
+
+.bac-cal-gutter {
+  grid-column: 1;
+}
+
+.bac-cal-hour-label {
+  position: absolute;
+  right: 0.3rem;
+  transform: translateY(-50%);
+  font-size: 0.65rem;
+  line-height: 1;
+  color: var(--bac-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.bac-cal-hour-label:first-child {
+  transform: none;
+  margin-top: 0.12rem;
+}
+
+.bac-cal-grid {
+  border-left: 1px solid var(--bac-border);
+  touch-action: none;
+  user-select: none;
+}
+
+.bac-cal-hour-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--bac-border);
+  pointer-events: none;
+}
+
+.bac-cal-gap,
+.bac-cal-block,
+.bac-cal-select {
+  position: absolute;
+  left: 0.15rem;
+  right: 0.15rem;
+  overflow: hidden;
+  border-radius: 0.3rem;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.bac-cal-gap.bac-cal-lane-weekly,
+.bac-cal-block.bac-cal-lane-weekly {
+  right: calc(50% + 0.08rem);
+}
+
+.bac-cal-gap.bac-cal-lane-exception,
+.bac-cal-block.bac-cal-lane-exception {
+  left: calc(50% + 0.08rem);
+}
+
+.bac-cal-gap {
+  z-index: 1;
+  padding: 0.15rem 0.3rem;
+  color: var(--bac-text-faint);
+  pointer-events: none;
+}
+
+.bac-cal-block {
+  z-index: 2;
+  padding: 0;
+  overflow: visible;
+  border: 1px solid transparent;
+  cursor: grab;
+}
+
+.bac-cal-block.is-preview {
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  cursor: default;
+  border-style: dashed;
+}
+
+.bac-cal-block.is-preview span {
+  pointer-events: auto;
+  width: 100%;
+  padding: 0.15rem 0.35rem;
+}
+
+.bac-cal-block-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0.15rem 1.15rem 0.15rem 0.35rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: inherit;
+  overflow: hidden;
+}
+
+.bac-cal-block-delete {
+  position: absolute;
+  top: 0.12rem;
+  right: 0.12rem;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.2rem;
+  background: transparent;
+  color: var(--bac-text);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.bac-cal-block:hover > .bac-cal-block-delete,
+.bac-cal-block:focus-within > .bac-cal-block-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bac-cal-block-delete:hover:not(:disabled) {
+  background: transparent;
+  color: #e11d48;
+}
+
+.bac-cal-confirm {
+  z-index: 80;
+}
+
+.bac-cal-block span,
+.bac-cal-gap span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bac-cal-block.is-standard {
+  background: color-mix(in oklch, var(--bac-text-faint) 22%, transparent);
+  border-color: color-mix(in oklch, var(--bac-text-muted) 45%, transparent);
+  color: var(--bac-text-muted);
+}
+
+.bac-cal-block[data-tone="0"] {
+  --bac-cal-tone: #2dd4bf;
+  background: color-mix(in oklch, var(--bac-cal-tone) 48%, transparent);
+  border-color: var(--bac-cal-tone);
+}
+
+.bac-cal-block[data-tone="1"] {
+  --bac-cal-tone: #38bdf8;
+  background: color-mix(in oklch, var(--bac-cal-tone) 48%, transparent);
+  border-color: var(--bac-cal-tone);
+}
+
+.bac-cal-block[data-tone="2"] {
+  --bac-cal-tone: #fbbf24;
+  background: color-mix(in oklch, var(--bac-cal-tone) 48%, transparent);
+  border-color: var(--bac-cal-tone);
+}
+
+.bac-cal-block[data-tone="3"] {
+  --bac-cal-tone: #a78bfa;
+  background: color-mix(in oklch, var(--bac-cal-tone) 48%, transparent);
+  border-color: var(--bac-cal-tone);
+}
+
+.bac-cal-block[data-tone="4"] {
+  --bac-cal-tone: #34d399;
+  background: color-mix(in oklch, var(--bac-cal-tone) 48%, transparent);
+  border-color: var(--bac-cal-tone);
+}
+
+.bac-cal-block[data-tone="5"] {
+  --bac-cal-tone: #fb7185;
+  background: color-mix(in oklch, var(--bac-cal-tone) 48%, transparent);
+  border-color: var(--bac-cal-tone);
+}
+
+.bac-cal-block.is-preview {
+  background: color-mix(in oklch, var(--bac-cal-tone, var(--bac-text-muted)) 18%, transparent);
+}
+
+/* One hue per exception, shared by its header and its time blocks.
+   Mix in srgb. An oklch mix into the blue surface bends orange and pink
+   through purple, so neighboring exceptions both looked dark purple.
+   The order jumps around the wheel so the first exceptions differ most. */
+.bac-cal-exception.tone-0,
+.bac-cal-block[data-source="exception"][data-tone="0"] {
+  --bac-cal-exception: #ff8a1e;
+}
+
+.bac-cal-exception.tone-1,
+.bac-cal-block[data-source="exception"][data-tone="1"] {
+  --bac-cal-exception: #22d3ee;
+}
+
+.bac-cal-exception.tone-2,
+.bac-cal-block[data-source="exception"][data-tone="2"] {
+  --bac-cal-exception: #a3e635;
+}
+
+.bac-cal-exception.tone-3,
+.bac-cal-block[data-source="exception"][data-tone="3"] {
+  --bac-cal-exception: #8b5cf6;
+}
+
+.bac-cal-exception.tone-4,
+.bac-cal-block[data-source="exception"][data-tone="4"] {
+  --bac-cal-exception: #22c55e;
+}
+
+.bac-cal-exception.tone-5,
+.bac-cal-block[data-source="exception"][data-tone="5"] {
+  --bac-cal-exception: #ec4899;
+}
+
+.bac-cal-exception.tone-0,
+.bac-cal-exception.tone-1,
+.bac-cal-exception.tone-2,
+.bac-cal-exception.tone-3,
+.bac-cal-exception.tone-4,
+.bac-cal-exception.tone-5 {
+  background: color-mix(in srgb, var(--bac-cal-exception) 42%, var(--bac-surface));
+}
+
+.bac-cal-block[data-source="exception"][data-tone] {
+  background: color-mix(in srgb, var(--bac-cal-exception) 42%, var(--bac-surface));
+  border-color: var(--bac-cal-exception);
+}
+
+.bac-cal-block[data-source="exception"].is-null {
+  border-style: dashed;
+}
+
+.bac-cal-select {
+  z-index: 4;
+  background: color-mix(in oklch, var(--bac-accent) 35%, transparent);
+  border: 1px solid var(--bac-accent);
+  pointer-events: none;
+}
+
+.bac-cal-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 16rem;
+  max-width: 22rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.35rem;
+  background: var(--bac-surface-raised);
+  border: 1px solid var(--bac-border-strong);
+  border-radius: var(--bac-radius-sm);
+  box-shadow: var(--bac-shadow);
+}
+
+.bac-cal-menu-title {
+  padding: 0.25rem 0.45rem 0.15rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bac-text-faint);
+}
+
+.bac-cal-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.4rem 0.45rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--bac-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bac-cal-menu-item:hover {
+  background: var(--bac-surface-hover);
+}
+
+.bac-cal-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.bac-cal-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: rgba(6, 10, 18, 0.55);
+  cursor: default;
+}
+
+.bac-cal-dialog-card {
+  position: relative;
+  z-index: 1;
+  width: min(28rem, calc(100vw - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--bac-surface);
+  border: 1px solid var(--bac-border-strong);
+  border-radius: var(--bac-radius);
+  box-shadow: var(--bac-shadow);
+}
+
+.bac-cal-dialog-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--bac-border);
+  border-radius: var(--bac-radius);
+}
+
+.bac-cal-dialog-section h4 {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.bac-cal-dialog-context {
+  background: color-mix(in oklch, var(--bac-text) 5%, transparent);
+}
+
 .bac-modal.bac-modal-xl {
   width: min(72rem, calc(100% - 2rem));
   max-width: min(72rem, calc(100% - 2rem));

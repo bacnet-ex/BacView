@@ -32,6 +32,7 @@ import FilterMenu from "./hooks/filter_menu"
 import FocusFirstInput from "./hooks/focus_first_input"
 import IndeterminateCheckbox from "./hooks/indeterminate_checkbox"
 import TrendLogChart from "./hooks/trend_log_chart"
+import ScheduleCalendar from "./hooks/schedule_calendar"
 import StopPropagation from "./hooks/stop_propagation"
 import ScanFormPersist from "./hooks/scan_form_persist"
 import SyncRangeInput from "./hooks/sync_range_input"
@@ -62,6 +63,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     FocusFirstInput,
     IndeterminateCheckbox,
     TrendLogChart,
+    ScheduleCalendar,
     StopPropagation,
     ScanFormPersist,
     SyncRangeInput,

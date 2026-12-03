@@ -3,8 +3,10 @@ defmodule BacViewWeb.WriteWeeklyScheduleModal do
   use BacViewWeb, :html
   use BacViewWeb.LocaleAttrs
 
+  alias BacView.BACnet.Protocol.ScheduleCalendar, as: CalendarModel
   alias BacView.BACnet.Protocol.WeeklyScheduleEditor
   alias BacViewWeb.PropertyValue
+  alias BacViewWeb.ScheduleCalendar
 
   attr(:object, :map, required: true)
   attr(:property, :map, required: true)
@@ -20,6 +22,14 @@ defmodule BacViewWeb.WriteWeeklyScheduleModal do
   attr(:submit_error, :string, default: nil)
   attr(:write_priority, :integer, default: 8)
   attr(:writing, :boolean, default: false)
+  attr(:exception_draft, :map, default: %{events: []})
+  attr(:exception_error, :any, default: nil)
+  attr(:exception_calendars, :map, default: %{})
+  attr(:schedule_default, :string, default: "null")
+  attr(:calendar_week, :any, default: nil)
+  attr(:calendar_menu, :map, default: nil)
+  attr(:calendar_dialog, :map, default: nil)
+  attr(:calendar_confirm, :map, default: nil)
 
   def modal(assigns) do
     target_object =
@@ -32,6 +42,7 @@ defmodule BacViewWeb.WriteWeeklyScheduleModal do
       |> assign(:active_day_data, active_day_data(assigns.draft, assigns.active_day))
       |> assign(:value_options, value_options)
       |> assign(:value_dropdown?, value_options != [])
+      |> assign(:calendar_week_start, calendar_week_start(assigns.calendar_week))
 
     ~H"""
     <div id="write-weekly-schedule-modal" class="bac-modal-backdrop">
@@ -41,7 +52,11 @@ defmodule BacViewWeb.WriteWeeklyScheduleModal do
         phx-click="close_write_property_modal"
         aria-label={t(@locale, @locale_version, "Schliessen")}
       />
-      <div class="bac-modal bac-modal-lg" role="dialog" aria-modal="true">
+      <div
+        class={["bac-modal bac-modal-weekly", @mode == :calendar && "bac-modal-calendar"]}
+        role="dialog"
+        aria-modal="true"
+      >
         <div class="bac-modal-body space-y-4">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -95,6 +110,19 @@ defmodule BacViewWeb.WriteWeeklyScheduleModal do
             </button>
             <button
               type="button"
+              id="weekly-schedule-mode-calendar"
+              class={[
+                "flex-1 bac-btn bac-btn-sm",
+                if(@mode == :calendar, do: "bac-btn-primary", else: "bac-btn-ghost")
+              ]}
+              phx-click="toggle_weekly_schedule_mode"
+              phx-value-mode="calendar"
+            >
+              <.icon name="hero-calendar" class="size-3.5" />
+              {t(@locale, @locale_version, "Kalender")}
+            </button>
+            <button
+              type="button"
               id="weekly-schedule-mode-json"
               class={[
                 "flex-1 bac-btn bac-btn-sm",
@@ -108,7 +136,28 @@ defmodule BacViewWeb.WriteWeeklyScheduleModal do
             </button>
           </div>
 
-          <%= if @mode == :weekdays do %>
+          <%= cond do %>
+            <% @mode == :calendar -> %>
+              <ScheduleCalendar.calendar
+                draft={@draft}
+                exception_draft={@exception_draft}
+                exception_error={@exception_error}
+                exception_calendars={@exception_calendars}
+                schedule_default={@schedule_default}
+                value_kind={@value_kind}
+                value_options={@value_options}
+                week_start={@calendar_week_start}
+                menu={@calendar_menu}
+                dialog={@calendar_dialog}
+                confirm={@calendar_confirm}
+                writing={@writing}
+                locale={@locale}
+                locale_version={@locale_version}
+              />
+              <p :if={@field_error} id="weekly-schedule-calendar-error" class="text-sm text-error">
+                {@field_error}
+              </p>
+            <% @mode == :weekdays -> %>
             <div class="bac-tabs">
               <%= for day <- WeeklyScheduleEditor.draft_days(@draft) do %>
                 <button
@@ -249,7 +298,7 @@ defmodule BacViewWeb.WriteWeeklyScheduleModal do
               </p>
             </form>
             <p :if={@field_error} class="text-sm text-error">{@field_error}</p>
-          <% else %>
+            <% true -> %>
             <form id="weekly-schedule-json-form" phx-change="change_weekly_schedule_json">
               <div class="space-y-1.5">
                 <label for="weekly-schedule-json" class="text-xs bac-text-faint">
@@ -300,7 +349,9 @@ defmodule BacViewWeb.WriteWeeklyScheduleModal do
               type="button"
               id="weekly-schedule-submit"
               phx-click="write_property_modal"
-              disabled={@writing or submit_disabled?(@mode, @field_error, @json_error)}
+              disabled={
+                @writing or submit_disabled?(@mode, @field_error, @json_error, @calendar_dialog)
+              }
               class="bac-btn bac-btn-primary bac-btn-sm"
             >
               <.icon :if={@writing} name="hero-arrow-path" class="size-4 animate-spin" />
@@ -321,8 +372,16 @@ defmodule BacViewWeb.WriteWeeklyScheduleModal do
       %{index: active_day, label: "", entries: []}
   end
 
-  defp submit_disabled?(:weekdays, field_error, _json_error), do: field_error != nil
-  defp submit_disabled?(:json, _field_error, json_error), do: json_error != nil
+  defp calendar_week_start(%Date{} = date), do: CalendarModel.beginning_of_week(date)
+
+  defp calendar_week_start(_date) do
+    CalendarModel.beginning_of_week(Date.utc_today())
+  end
+
+  defp submit_disabled?(:calendar, _field_error, _json_error, dialog), do: not is_nil(dialog)
+  defp submit_disabled?(:weekdays, field_error, _json_error, _dialog), do: field_error != nil
+  defp submit_disabled?(:json, _field_error, json_error, _dialog), do: json_error != nil
+  defp submit_disabled?(_mode, field_error, _json_error, _dialog), do: field_error != nil
 
   defp weekly_entry_value_step(kind) when kind in [:real, :double], do: "any"
   defp weekly_entry_value_step(kind) when kind in [:unsigned_integer, :signed_integer], do: "1"

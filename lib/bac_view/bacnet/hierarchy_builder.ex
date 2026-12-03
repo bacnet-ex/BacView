@@ -3,12 +3,16 @@ defmodule BacView.BACnet.HierarchyBuilder do
   Builds a Structured View hierarchy from scanned BACnet objects.
   """
 
+  alias BACnet.Protocol.BACnetArray
   alias BACnet.Protocol.DeviceObjectRef
   alias BACnet.Protocol.ObjectIdentifier
   alias BacView.BACnet.HierarchyNode
   alias BacView.BACnet.Protocol.ObjectTypes
   alias BacView.NaturalSort
   alias BacViewWeb.SearchQuery
+
+  # BACnet uninitialized object instance. Structured View arrays use it as an empty slot.
+  @uninitialized_instance 4_194_303
 
   @type result :: %{
           roots: [HierarchyNode.t()],
@@ -35,8 +39,8 @@ defmodule BacView.BACnet.HierarchyBuilder do
       sv_map
       |> Enum.flat_map(fn {_key, {_oid, sv}} ->
         sv
-        |> extract_subordinates()
-        |> Enum.map(&ref_key/1)
+        |> subordinate_entries()
+        |> Enum.map(fn {ref, _annotation} -> ref_key(ref) end)
         |> Enum.reject(&is_nil/1)
       end)
       |> MapSet.new()
@@ -77,17 +81,14 @@ defmodule BacView.BACnet.HierarchyBuilder do
     else
       visited = MapSet.put(visited, key)
       summary = Map.get(summary_index, key, %{})
-      subordinates = extract_subordinates(sv)
-      annotations = extract_annotations(sv)
 
       {children, cycles_acc} =
-        Enum.map_reduce(Enum.with_index(subordinates), cycles_acc, fn {ref, idx}, acc ->
+        Enum.map_reduce(subordinate_entries(sv), cycles_acc, fn {ref, annotation}, acc ->
           case ref_key(ref) do
             nil ->
               {nil, acc}
 
             child_key ->
-              annotation = Enum.at(annotations, idx)
               child_summary = Map.get(summary_index, child_key, %{})
 
               if Map.has_key?(sv_map, child_key) do
@@ -154,45 +155,71 @@ defmodule BacView.BACnet.HierarchyBuilder do
     }
   end
 
-  defp extract_subordinates(sv) do
-    case Map.get(sv, :subordinate_list) do
-      list when is_list(list) -> normalize_refs(list)
-      _sv -> []
-    end
+  # Subordinate_List and Subordinate_Annotations are BACnet arrays on current
+  # bacstack structured views. Plain lists remain accepted. Array indices stay
+  # aligned so an uninitialized slot does not shift later annotations.
+  defp subordinate_entries(sv) do
+    annotations =
+      sv
+      |> Map.get(:subordinate_annotations)
+      |> indexed_items()
+      |> Map.new()
+
+    sv
+    |> Map.get(:subordinate_list)
+    |> indexed_items()
+    |> Enum.flat_map(&configured_entry(&1, annotations))
   end
 
-  defp extract_annotations(sv) do
-    case Map.get(sv, :subordinate_annotations) do
-      list when is_list(list) -> normalize_strings(list)
-      _sv -> []
-    end
-  end
+  defp configured_entry({index, raw_ref}, annotations) do
+    case normalize_ref(raw_ref) do
+      %DeviceObjectRef{object_identifier: %ObjectIdentifier{instance: @uninitialized_instance}} ->
+        []
 
-  defp normalize_refs(list) do
-    list
-    |> Enum.map(fn
       %DeviceObjectRef{} = ref ->
-        ref
+        [{ref, normalize_annotation(Map.get(annotations, index))}]
 
-      %{value: %DeviceObjectRef{} = ref} ->
-        ref
-
-      %{object_identifier: _list} = ref ->
-        struct(DeviceObjectRef, Map.take(ref, [:device_identifier, :object_identifier]))
-
-      _list ->
-        nil
-    end)
-    |> Enum.reject(&is_nil/1)
+      _raw_ref ->
+        []
+    end
   end
 
-  defp normalize_strings(list) do
-    Enum.map(list, fn
-      s when is_binary(s) -> s
-      %{value: v} -> to_string(v)
-      v -> to_string(v)
-    end)
+  defp indexed_items(%BACnetArray{} = array) do
+    case BACnetArray.size(array) do
+      size when is_integer(size) and size > 0 ->
+        Enum.flat_map(1..size//1, fn index ->
+          case BACnetArray.get_item(array, index) do
+            {:ok, item} -> [{index, item}]
+            :error -> []
+          end
+        end)
+
+      _size ->
+        []
+    end
   end
+
+  defp indexed_items(list) when is_list(list) do
+    list
+    |> Enum.with_index(1)
+    |> Enum.map(fn {item, index} -> {index, item} end)
+  end
+
+  defp indexed_items(_value), do: []
+
+  defp normalize_ref(%DeviceObjectRef{} = ref), do: ref
+  defp normalize_ref(%{value: %DeviceObjectRef{} = ref}), do: ref
+
+  defp normalize_ref(%{object_identifier: _identifier} = ref) do
+    struct(DeviceObjectRef, Map.take(ref, [:device_identifier, :object_identifier]))
+  end
+
+  defp normalize_ref(_ref), do: nil
+
+  defp normalize_annotation(nil), do: nil
+  defp normalize_annotation(text) when is_binary(text), do: text
+  defp normalize_annotation(%{value: value}), do: to_string(value)
+  defp normalize_annotation(value), do: to_string(value)
 
   defp ref_key(%DeviceObjectRef{
          object_identifier: %ObjectIdentifier{type: type, instance: instance}

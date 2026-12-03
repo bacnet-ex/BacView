@@ -228,6 +228,84 @@ defmodule BacView.BACnet.Protocol.WeeklyScheduleEditor do
   def default_entry_value(:object_identifier), do: "analog_value:0"
   def default_entry_value(_kind), do: ""
 
+  @day_end_hundredths 8_640_000
+
+  @doc false
+  @spec day_end_hundredths() :: pos_integer()
+  def day_end_hundredths(), do: @day_end_hundredths
+
+  @doc false
+  @spec format_entry_value(term()) :: String.t()
+  def format_entry_value(value), do: format_value_input(value)
+
+  @doc false
+  @spec entries_from_time_values([TimeValue.t()], String.t() | pos_integer()) :: [entry()]
+  def entries_from_time_values(schedule, id_prefix) when is_list(schedule) do
+    schedule
+    |> Enum.with_index()
+    |> Enum.map(fn {%TimeValue{time: time, value: value}, entry_index} ->
+      %{
+        id: "#{id_prefix}-#{entry_index}",
+        time: format_time_input(time),
+        value: format_value_input(value),
+        value_kind: entry_value_kind(value)
+      }
+    end)
+  end
+
+  @doc false
+  @spec time_values_from_entries([entry()], value_kind()) ::
+          {:ok, [TimeValue.t()]} | {:error, term()}
+  def time_values_from_entries(entries, value_kind) when is_list(entries) do
+    case day_to_daily(%{entries: entries}, value_kind) do
+      {:ok, %DailySchedule{schedule: schedule}} -> {:ok, schedule}
+      {:error, _reason} = err -> err
+    end
+  end
+
+  @doc false
+  @spec time_to_hundredths(String.t()) :: {:ok, non_neg_integer()} | {:error, term()}
+  def time_to_hundredths(time) when is_binary(time) do
+    trimmed = String.trim(time)
+
+    if end_of_day_string?(trimmed) do
+      {:ok, @day_end_hundredths}
+    else
+      case parse_time(trimmed) do
+        {:ok, %BACnetTime{hour: hour, minute: minute, second: second, hundredth: hundredth}} ->
+          {:ok, ((hour * 60 + minute) * 60 + second) * 100 + hundredth}
+
+        {:error, _reason} = err ->
+          err
+      end
+    end
+  end
+
+  def time_to_hundredths(_time), do: {:error, :invalid_schedule_time}
+
+  @doc false
+  @spec hundredths_to_time(non_neg_integer()) :: String.t()
+  def hundredths_to_time(hundredths)
+      when hundredths == @day_end_hundredths,
+      do: "24:00"
+
+  def hundredths_to_time(hundredths)
+      when is_integer(hundredths) and hundredths >= 0 and hundredths < @day_end_hundredths do
+    hundredth = rem(hundredths, 100)
+    seconds_total = div(hundredths, 100)
+    second = rem(seconds_total, 60)
+    minutes_total = div(seconds_total, 60)
+    minute = rem(minutes_total, 60)
+    hour = div(minutes_total, 60)
+
+    format_time_input(%BACnetTime{
+      hour: hour,
+      minute: minute,
+      second: second,
+      hundredth: hundredth
+    })
+  end
+
   @spec new_entry(value_kind(), pos_integer()) :: entry()
   def new_entry(value_kind, day_index) do
     %{
@@ -399,16 +477,11 @@ defmodule BacView.BACnet.Protocol.WeeklyScheduleEditor do
   def draft_days(_draft), do: []
 
   defp entries_from_daily(%DailySchedule{schedule: schedule}, day_index) do
-    schedule
-    |> Enum.with_index()
-    |> Enum.map(fn {%TimeValue{time: time, value: value}, entry_index} ->
-      %{
-        id: "#{day_index}-#{entry_index}",
-        time: format_time_input(time),
-        value: format_value_input(value),
-        value_kind: entry_value_kind(value)
-      }
-    end)
+    entries_from_time_values(schedule, day_index)
+  end
+
+  defp end_of_day_string?(time) do
+    time in ["24:00", "24:00:00", "24:00:00.0", "24:00:00.00"]
   end
 
   defp day_to_daily(%{entries: entries}, default_value_kind) do
@@ -946,20 +1019,31 @@ defmodule BacView.BACnet.Protocol.WeeklyScheduleEditor do
 
   defp property_reference_object_ids(properties) when is_list(properties) do
     case Enum.find(properties, &(&1.property == :list_of_object_property_references)) do
-      %{value: %BACnetArray{} = array} ->
-        array
-        |> array_elements()
-        |> Enum.flat_map(fn
-          %DeviceObjectPropertyRef{object_identifier: %ObjectIdentifier{} = oid} -> [oid]
-          _element -> []
-        end)
-
-      _properties ->
-        []
+      %{value: value} -> reference_object_ids(value)
+      _properties -> []
     end
   end
 
   defp property_reference_object_ids(_properties), do: []
+
+  # BACnet LIST (bacstack stores this as a plain list). Arrays are accepted too.
+  defp reference_object_ids(%BACnetArray{} = array) do
+    array
+    |> array_elements()
+    |> Enum.flat_map(&reference_object_id/1)
+  end
+
+  defp reference_object_ids(refs) when is_list(refs),
+    do: Enum.flat_map(refs, &reference_object_id/1)
+
+  defp reference_object_ids(_value), do: []
+
+  defp reference_object_id(%DeviceObjectPropertyRef{
+         object_identifier: %ObjectIdentifier{} = oid
+       }),
+       do: [oid]
+
+  defp reference_object_id(_element), do: []
 
   defp relabel_binary_present_value_option(%{value: value} = option, object)
        when is_map(object) do

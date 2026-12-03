@@ -187,7 +187,7 @@ defmodule BacView.BACnet.PropertyExportTest do
                  group(7, [
                    object(:schedule, 1, %{
                      weekly_schedule: BACnetArray.from_list([binary_day]),
-                     list_of_object_property_references: BACnetArray.from_list([reference])
+                     list_of_object_property_references: [reference]
                    }),
                    object(:binary_value, 3, %{active_text: "Open", inactive_text: "Closed"})
                  ])

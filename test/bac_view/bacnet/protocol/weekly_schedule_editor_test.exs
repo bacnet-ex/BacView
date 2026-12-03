@@ -341,6 +341,45 @@ defmodule BacView.BACnet.Protocol.WeeklyScheduleEditorTest do
     assert target.active_text == "On"
   end
 
+  test "plain list of object property references resolves multistate state texts" do
+    array = weekly_array(daily: %DailySchedule{schedule: []})
+
+    reference = %DeviceObjectPropertyRef{
+      object_identifier: %ObjectIdentifier{type: :multi_state_value, instance: 193},
+      property_identifier: :present_value,
+      property_array_index: nil,
+      device_identifier: nil
+    }
+
+    properties = [
+      %{property: :list_of_object_property_references, value: [reference]},
+      %{
+        property: :schedule_default,
+        value: %Encoding{encoding: :primitive, extras: [], type: :real, value: 1.0}
+      },
+      weekly_prop(array)
+    ]
+
+    device_objects = [
+      %{
+        type: :multi_state_value,
+        instance: 193,
+        number_of_states: 2,
+        state_text: ["Nacht", "Tag"]
+      }
+    ]
+
+    assert :unsigned_integer = WeeklyScheduleEditor.infer_value_kind(properties, array)
+
+    target = WeeklyScheduleEditor.schedule_target_object(properties, device_objects)
+
+    assert WeeklyScheduleEditor.value_options(:unsigned_integer, target) == [
+             %{value: "null", label: "NULL"},
+             %{value: "1", label: "1 (Nacht)"},
+             %{value: "2", label: "2 (Tag)"}
+           ]
+  end
+
   test "value_options for binary uses active/inactive text when present" do
     target = %{
       type: :binary_value,
