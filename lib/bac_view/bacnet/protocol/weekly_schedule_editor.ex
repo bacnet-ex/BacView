@@ -372,10 +372,45 @@ defmodule BacView.BACnet.Protocol.WeeklyScheduleEditor do
 
   @spec decode_json(String.t(), BACnetArray.t()) :: {:ok, BACnetArray.t()} | {:error, term()}
   def decode_json(json, %BACnetArray{} = template) do
-    with {:ok, array} <- ComplexPropertyEditor.decode_json(json, template),
+    # A day that was empty has no TimeValue for the decoder to copy. Switching
+    # to JSON and back re-encodes every current entry, including ones added on
+    # those days, so give each empty day a prototype before decoding.
+    with {:ok, array} <-
+           ComplexPropertyEditor.decode_json(json, seed_empty_day_templates(template)),
          :ok <- validate_weekly_array(array) do
       {:ok, array}
     end
+  end
+
+  defp seed_empty_day_templates(%BACnetArray{} = template) do
+    size = BACnetArray.size(template)
+    prototype = json_list_prototype()
+
+    if size == 0 do
+      template
+    else
+      Enum.reduce(1..size, template, fn index, array ->
+        case BACnetArray.get_item(array, index) do
+          {:ok, %DailySchedule{schedule: []} = daily} ->
+            case BACnetArray.set_item(array, index, %{daily | schedule: [prototype]}) do
+              {:ok, updated} -> updated
+              {:error, _reason} -> array
+            end
+
+          _day ->
+            array
+        end
+      end)
+    end
+  end
+
+  defp json_list_prototype() do
+    {:ok, value} = Encoding.create({:null, nil})
+
+    %TimeValue{
+      time: %BACnetTime{hour: 0, minute: 0, second: 0, hundredth: 0},
+      value: value
+    }
   end
 
   @type value_option :: %{value: String.t(), label: String.t()}

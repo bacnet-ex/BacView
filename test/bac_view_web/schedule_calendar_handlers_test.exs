@@ -150,6 +150,152 @@ defmodule BacViewWeb.ScheduleCalendarHandlersTest do
            ]
   end
 
+  test "moving a weekly block to another day leaves the source day" do
+    saved = save_weekly()
+    [start | _rest] = ScheduleCalendar.day_entries(saved.draft, 4)
+
+    moved =
+      drag_block(saved, %{
+        "gesture" => "move",
+        "source" => "weekly",
+        "weekday" => "4",
+        "entry_id" => start.id,
+        "source_date" => "2026-12-03",
+        "date" => "2026-12-04",
+        "start_hundredths" => Integer.to_string(hours(8)),
+        "end_hundredths" => Integer.to_string(hours(20))
+      })
+
+    assert moved.calendar_dialog == nil
+    assert ScheduleCalendar.day_entries(moved.draft, 4) == []
+
+    assert Enum.map(ScheduleCalendar.day_entries(moved.draft, 5), &{&1.time, &1.value}) == [
+             {"08:00", "2"},
+             {"20:00", "0"}
+           ]
+  end
+
+  test "ctrl-drag copies a weekly block onto another day" do
+    saved = save_weekly()
+    [start | _rest] = ScheduleCalendar.day_entries(saved.draft, 4)
+    source = Enum.map(ScheduleCalendar.day_entries(saved.draft, 4), &{&1.time, &1.value})
+
+    copied =
+      drag_block(saved, %{
+        "gesture" => "copy",
+        "source" => "weekly",
+        "weekday" => "4",
+        "entry_id" => start.id,
+        "source_date" => "2026-12-03",
+        "date" => "2026-11-30",
+        "start_hundredths" => Integer.to_string(hours(7)),
+        "end_hundredths" => Integer.to_string(hours(19))
+      })
+
+    assert Enum.map(ScheduleCalendar.day_entries(copied.draft, 4), &{&1.time, &1.value}) == source
+
+    assert Enum.map(ScheduleCalendar.day_entries(copied.draft, 1), &{&1.time, &1.value}) == [
+             {"07:00", "2"},
+             {"19:00", "0"}
+           ]
+  end
+
+  test "ctrl-drag on the same day adds a second window" do
+    saved = save_weekly()
+    [start | _rest] = ScheduleCalendar.day_entries(saved.draft, 4)
+
+    copied =
+      drag_block(saved, %{
+        "gesture" => "copy",
+        "source" => "weekly",
+        "weekday" => "4",
+        "entry_id" => start.id,
+        "source_date" => "2026-12-03",
+        "date" => "2026-12-03",
+        "start_hundredths" => Integer.to_string(hours(20)),
+        "end_hundredths" => Integer.to_string(hours(22))
+      })
+
+    assert Enum.map(ScheduleCalendar.day_entries(copied.draft, 4), &{&1.time, &1.value}) == [
+             {"07:00", "2"},
+             {"19:00", "0"},
+             {"20:00", "2"},
+             {"22:00", "0"}
+           ]
+  end
+
+  test "copying a block onto its own span leaves the draft unchanged" do
+    saved = save_weekly()
+    [start | _rest] = ScheduleCalendar.day_entries(saved.draft, 4)
+
+    copied =
+      drag_block(saved, %{
+        "gesture" => "copy",
+        "source" => "weekly",
+        "weekday" => "4",
+        "entry_id" => start.id,
+        "date" => "2026-12-03",
+        "start_hundredths" => Integer.to_string(hours(7)),
+        "end_hundredths" => Integer.to_string(hours(19))
+      })
+
+    assert copied.draft == saved.draft
+  end
+
+  test "a weekly block dropped on an exception day is written into that exception" do
+    saved = save_weekly()
+    [start | _rest] = ScheduleCalendar.day_entries(saved.draft, 4)
+
+    event =
+      ExceptionScheduleEditor.new_event(
+        10,
+        ExceptionScheduleEditor.date_period(~D[2026-12-04], ~D[2026-12-04]),
+        []
+      )
+
+    draft = ExceptionScheduleEditor.append_event(saved.exception_draft, event)
+    current = %{saved | exception_draft: draft, exception_snapshot: draft}
+
+    moved =
+      drag_block(current, %{
+        "gesture" => "move",
+        "source" => "weekly",
+        "weekday" => "4",
+        "entry_id" => start.id,
+        "source_date" => "2026-12-03",
+        "date" => "2026-12-04",
+        "start_hundredths" => Integer.to_string(hours(8)),
+        "end_hundredths" => Integer.to_string(hours(20))
+      })
+
+    assert ScheduleCalendar.day_entries(moved.draft, 4) == []
+    assert [updated] = moved.exception_draft.events
+    assert updated.id == event.id
+
+    assert Enum.map(updated.entries, &{&1.time, &1.value}) == [
+             {"08:00", "2"},
+             {"20:00", "null"}
+           ]
+  end
+
+  test "an invalid drop date leaves the weekly draft unchanged" do
+    saved = save_weekly()
+    [start | _rest] = ScheduleCalendar.day_entries(saved.draft, 4)
+
+    ignored =
+      drag_block(saved, %{
+        "gesture" => "move",
+        "source" => "weekly",
+        "weekday" => "4",
+        "entry_id" => start.id,
+        "date" => "nope",
+        "start_hundredths" => Integer.to_string(hours(8)),
+        "end_hundredths" => Integer.to_string(hours(20))
+      })
+
+    assert ignored.draft == saved.draft
+  end
+
   test "saving a later weekly block restores the schedule default at its end" do
     base = modal(schedule_default: "1")
     first = save_span(base, "240", "720", "04:00", "12:00", "null")
@@ -555,6 +701,191 @@ defmodule BacViewWeb.ScheduleCalendarHandlersTest do
     assert resized.draft == saved.draft
   end
 
+  test "resizing ignores a drop date on another day" do
+    saved = save_exception()
+    event = hd(saved.exception_draft.events)
+    entry = hd(event.entries)
+
+    resized =
+      drag_block(saved, %{
+        "gesture" => "resize-end",
+        "source" => "exception",
+        "exception_id" => event.id,
+        "entry_id" => entry.id,
+        "source_date" => "2026-12-03",
+        "date" => "2026-12-05",
+        "end_hundredths" => Integer.to_string(hours(10))
+      })
+
+    assert [updated] = resized.exception_draft.events
+    assert updated.period == event.period
+    assert Enum.map(updated.entries, &{&1.time, &1.value}) == [{"08:00", "4"}, {"10:00", "null"}]
+    assert resized.draft == saved.draft
+  end
+
+  test "dragging an exception block across days of that exception only changes the time" do
+    event =
+      ExceptionScheduleEditor.new_event(
+        10,
+        ExceptionScheduleEditor.date_period(~D[2026-12-03], ~D[2026-12-04]),
+        [
+          %{id: "on", time: "08:00", value: "4", value_kind: :unsigned_integer},
+          %{id: "back", time: "09:00", value: "null", value_kind: :unsigned_integer}
+        ]
+      )
+
+    draft = ExceptionScheduleEditor.append_event(ExceptionScheduleEditor.empty_draft(), event)
+    current = modal(exception_draft: draft, exception_snapshot: draft)
+
+    moved =
+      drag_block(current, %{
+        "gesture" => "move",
+        "source" => "exception",
+        "exception_id" => event.id,
+        "entry_id" => "on",
+        "source_date" => "2026-12-03",
+        "date" => "2026-12-04",
+        "start_hundredths" => Integer.to_string(hours(10)),
+        "end_hundredths" => Integer.to_string(hours(12))
+      })
+
+    assert [updated] = moved.exception_draft.events
+    assert Enum.map(updated.entries, &{&1.time, &1.value}) == [{"10:00", "4"}, {"12:00", "null"}]
+    assert moved.draft == current.draft
+  end
+
+  test "ctrl-drag copies an exception window onto a weekly day" do
+    saved = save_exception()
+    event = hd(saved.exception_draft.events)
+    entry = hd(event.entries)
+    source = Enum.map(event.entries, &{&1.time, &1.value})
+
+    copied =
+      drag_block(saved, %{
+        "gesture" => "copy",
+        "source" => "exception",
+        "exception_id" => event.id,
+        "entry_id" => entry.id,
+        "source_date" => "2026-12-03",
+        "date" => "2026-12-04",
+        "start_hundredths" => Integer.to_string(hours(10)),
+        "end_hundredths" => Integer.to_string(hours(12))
+      })
+
+    assert [unchanged] = copied.exception_draft.events
+    assert Enum.map(unchanged.entries, &{&1.time, &1.value}) == source
+
+    assert Enum.map(ScheduleCalendar.day_entries(copied.draft, 5), &{&1.time, &1.value}) == [
+             {"10:00", "4"},
+             {"12:00", "0"}
+           ]
+  end
+
+  test "moving an exception window onto another exception leaves the source" do
+    source_event =
+      ExceptionScheduleEditor.new_event(
+        10,
+        ExceptionScheduleEditor.date_period(~D[2026-12-03], ~D[2026-12-03]),
+        [
+          %{id: "on", time: "08:00", value: "4", value_kind: :unsigned_integer},
+          %{id: "back", time: "09:00", value: "null", value_kind: :unsigned_integer}
+        ]
+      )
+
+    target_event =
+      ExceptionScheduleEditor.new_event(
+        10,
+        ExceptionScheduleEditor.date_period(~D[2026-12-04], ~D[2026-12-04]),
+        [
+          %{id: "day", time: "12:00", value: "2", value_kind: :unsigned_integer},
+          %{id: "night", time: "13:00", value: "null", value_kind: :unsigned_integer}
+        ]
+      )
+
+    empty = ExceptionScheduleEditor.empty_draft()
+    with_source = ExceptionScheduleEditor.append_event(empty, source_event)
+    draft = ExceptionScheduleEditor.append_event(with_source, target_event)
+
+    current = modal(exception_draft: draft, exception_snapshot: draft)
+
+    moved =
+      drag_block(current, %{
+        "gesture" => "move",
+        "source" => "exception",
+        "exception_id" => source_event.id,
+        "entry_id" => "on",
+        "source_date" => "2026-12-03",
+        "date" => "2026-12-04",
+        "start_hundredths" => Integer.to_string(hours(15)),
+        "end_hundredths" => Integer.to_string(hours(16))
+      })
+
+    [cleared, target] = moved.exception_draft.events
+    assert cleared.id == source_event.id
+    assert cleared.entries == []
+    assert target.id == target_event.id
+
+    assert Enum.map(target.entries, &{&1.time, &1.value}) == [
+             {"12:00", "2"},
+             {"13:00", "null"},
+             {"15:00", "4"},
+             {"16:00", "null"}
+           ]
+  end
+
+  test "a same-day drag keeps a lower exception instead of hopping to the winner" do
+    lower =
+      ExceptionScheduleEditor.new_event(
+        16,
+        ExceptionScheduleEditor.date_period(~D[2026-12-03], ~D[2026-12-03]),
+        [
+          %{id: "on", time: "08:00", value: "4", value_kind: :unsigned_integer},
+          %{id: "back", time: "09:00", value: "null", value_kind: :unsigned_integer}
+        ]
+      )
+
+    winner =
+      ExceptionScheduleEditor.new_event(
+        1,
+        ExceptionScheduleEditor.date_period(~D[2026-12-03], ~D[2026-12-03]),
+        [
+          %{id: "day", time: "12:00", value: "2", value_kind: :unsigned_integer},
+          %{id: "night", time: "13:00", value: "null", value_kind: :unsigned_integer}
+        ]
+      )
+
+    empty = ExceptionScheduleEditor.empty_draft()
+    with_lower = ExceptionScheduleEditor.append_event(empty, lower)
+    draft = ExceptionScheduleEditor.append_event(with_lower, winner)
+
+    current = modal(exception_draft: draft, exception_snapshot: draft)
+
+    moved =
+      drag_block(current, %{
+        "gesture" => "move",
+        "source" => "exception",
+        "exception_id" => lower.id,
+        "entry_id" => "on",
+        "source_date" => "2026-12-03",
+        "date" => "2026-12-03",
+        "start_hundredths" => Integer.to_string(hours(10)),
+        "end_hundredths" => Integer.to_string(hours(11))
+      })
+
+    [updated_lower, updated_winner] = moved.exception_draft.events
+    assert updated_lower.id == lower.id
+
+    assert Enum.map(updated_lower.entries, &{&1.time, &1.value}) == [
+             {"10:00", "4"},
+             {"11:00", "null"}
+           ]
+
+    assert Enum.map(updated_winner.entries, &{&1.time, &1.value}) == [
+             {"12:00", "2"},
+             {"13:00", "null"}
+           ]
+  end
+
   test "adding the schedule default on a calendar reference stays visible" do
     calendar_id = %ObjectIdentifier{type: :calendar, instance: 5}
     current = calendar_reference_modal(calendar_id)
@@ -760,6 +1091,32 @@ defmodule BacViewWeb.ScheduleCalendarHandlersTest do
     assert weekdays.draft == draft
   end
 
+  test "switching through JSON keeps an entry on a day that was empty" do
+    array = empty_array()
+    draft = weekly_with_value()
+
+    exported =
+      ScheduleCalendarHandlers.switch_mode(
+        modal(
+          mode: :calendar,
+          draft: draft,
+          property: %{property: :weekly_schedule, value: array}
+        ),
+        :json
+      )
+
+    assert exported.mode == :json
+    assert exported.json_error == nil
+
+    imported = ScheduleCalendarHandlers.switch_mode(exported, :calendar)
+
+    assert imported.mode == :calendar
+    assert imported.json_error == nil
+
+    monday = hd(WeeklyScheduleEditor.draft_days(imported.draft))
+    assert Enum.any?(monday.entries, &(&1.value == "5"))
+  end
+
   test "switching from JSON imports the weekly draft" do
     array = BACnetArray.new(7, %DailySchedule{schedule: []})
     assert {:ok, json} = WeeklyScheduleEditor.encode_json(array)
@@ -792,6 +1149,10 @@ defmodule BacViewWeb.ScheduleCalendarHandlersTest do
       )
 
     assert picked.calendar_week == ~D[2026-01-05]
+  end
+
+  defp drag_block(modal, params) do
+    ScheduleCalendarHandlers.apply("schedule_calendar_drag", params, modal)
   end
 
   defp save_span(current, start_minutes, end_minutes, start_time, end_time, value) do

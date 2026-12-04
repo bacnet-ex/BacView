@@ -88,6 +88,12 @@ Important keys (see `config/config.exs`, `config/runtime.exs`, `README.md`):
 | `BACVIEW_SETTINGS_PATH` | Override path for persisted stack settings |
 | `BACVIEW_BACSTACK_DEBUG` | Verbose bacstack logging |
 | `BACVIEW_ENABLE_MSTP` | Force MS/TP enable when UART stack is available |
+| `BACVIEW_SCAN_ON_START` | One Who-Is after the stack starts and is ready (`1` / `true` / `yes`). Not repeated on `StackLifecycle.restart/0` |
+| `BACVIEW_SCAN_TIMEOUT_MS` | Startup Who-Is window in ms (default 5000, minimum 500) |
+| `BACVIEW_SCAN_DEVICE_ID_START` / `BACVIEW_SCAN_DEVICE_ID_END` | Optional startup Who-Is instance range |
+| `BACVIEW_SCAN_VENDOR_ID` | Optional startup I-Am vendor filter |
+| `BACVIEW_SCAN_NPCI_SOURCE` | Optional startup remote station `network/address`; requires `BACVIEW_SCAN_TARGET` |
+| `BACVIEW_SCAN_TARGET` | Optional startup unicast Who-Is target |
 | `:bacview, :property_read_concurrency` | Application env used by `PropertyReader.property_read_concurrency/0` |
 | `:bacview, :property_read_concurrency_enable_shared_reduction` | Application env for shared-address concurrency reduction (default `false`) |
 
@@ -128,6 +134,8 @@ Named tables include: `:bacview_devices`, `:bacview_device_share`, `:bacview_obj
 
 - `Stack.Boot` starts the transport/client runtime after the application supervisor
   is running. Invalid transport settings leave the UI available with BACnet offline.
+  `StartupScan` then sends one Who-Is only when `BACVIEW_SCAN_ON_START` is set and
+  `Stack.status/0` reports the runtime ready. UI restarts do not scan again.
 - Use `StackLifecycle.restart/0` for a settings-driven restart. Besides restarting
   the runtime, it cancels discovery, clears learned network numbers, reattaches
   COV/alarm clients, resubscribes active COV subscriptions, and re-registers the BBMD.

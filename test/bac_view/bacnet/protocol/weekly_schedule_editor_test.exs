@@ -244,6 +244,60 @@ defmodule BacView.BACnet.Protocol.WeeklyScheduleEditorTest do
     assert BACnetArray.size(decoded) == 7
   end
 
+  test "json round-trip accepts an entry added on a day that was empty" do
+    {:ok, value} = Encoding.create({:unsigned_integer, 2})
+
+    wednesday = %DailySchedule{
+      schedule: [
+        %TimeValue{
+          time: %BACnetTime{hour: 4, minute: 30, second: 0, hundredth: 0},
+          value: value
+        }
+      ]
+    }
+
+    {:ok, array} =
+      BACnetArray.set_item(BACnetArray.new(7, %DailySchedule{schedule: []}), 3, wednesday)
+
+    draft = WeeklyScheduleEditor.from_bacnet(array)
+    thursday = Enum.at(draft.days, 3)
+    thursday = WeeklyScheduleEditor.add_entry(thursday, :unsigned_integer)
+    days = List.replace_at(draft.days, 3, thursday)
+    draft = %{draft | days: days}
+
+    assert {:ok, encoded} = WeeklyScheduleEditor.to_bacnet(draft, array, :unsigned_integer)
+    assert {:ok, json} = WeeklyScheduleEditor.encode_json(encoded)
+    assert {:ok, decoded} = WeeklyScheduleEditor.decode_json(json, array)
+
+    assert {:ok, %DailySchedule{schedule: schedule}} = BACnetArray.get_item(decoded, 4)
+    assert [%TimeValue{value: %Encoding{type: :unsigned_integer, value: 1}}] = schedule
+  end
+
+  test "json round-trip accepts real and null entries on an empty schedule" do
+    array = BACnetArray.new(7, %DailySchedule{schedule: []})
+    draft = WeeklyScheduleEditor.from_bacnet(array)
+    monday = hd(draft.days)
+
+    monday = %{
+      monday
+      | entries: [
+          %{id: "1-0", time: "08:00", value: "21.5", value_kind: :real},
+          %{id: "1-1", time: "18:00", value: "null", value_kind: :real}
+        ]
+    }
+
+    draft = %{draft | days: [monday | tl(draft.days)]}
+
+    assert {:ok, encoded} = WeeklyScheduleEditor.to_bacnet(draft, array, :real)
+    assert {:ok, json} = WeeklyScheduleEditor.encode_json(encoded)
+    assert {:ok, decoded} = WeeklyScheduleEditor.decode_json(json, array)
+
+    assert {:ok, %DailySchedule{schedule: [morning, evening]}} = BACnetArray.get_item(decoded, 1)
+    assert %TimeValue{value: %Encoding{type: :real, value: morning_value}} = morning
+    assert morning_value == 21.5
+    assert %TimeValue{value: %Encoding{type: :null, value: nil}} = evening
+  end
+
   test "json rejects wrong element count for fixed weekly schedule" do
     array = weekly_array()
 

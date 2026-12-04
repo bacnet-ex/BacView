@@ -32,13 +32,14 @@ defmodule BacView.Application do
         session_children
       end
 
-    # credo:disable-for-lines:10 Credo.Check.Refactor.AppendSingleItem
+    # credo:disable-for-lines:11 Credo.Check.Refactor.AppendSingleItem
     children =
       [
         BacViewWeb.Telemetry,
         {Phoenix.PubSub, name: BacView.PubSub},
         BacView.Settings,
-        BacView.LogStore
+        BacView.LogStore,
+        BacViewWeb.LocaleStore
       ] ++
         bacnet_children ++
         [BacViewWeb.Endpoint] ++
@@ -148,6 +149,7 @@ defmodule BacView.Application do
     if Application.get_env(:bacview, :start_bacnet, true) do
       case BacView.BACnet.Stack.Boot.start_runtime() do
         :ok ->
+          BacView.BACnet.StartupScan.maybe_start()
           :ok
 
         {:error, reason} ->

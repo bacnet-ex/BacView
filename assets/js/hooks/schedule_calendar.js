@@ -3,8 +3,9 @@
 // LiveView owns that DOM. Dragging empty space creates a block. On a day
 // an exception covers, that adds to the highest-priority exception; otherwise
 // it creates a weekly block. The weekly schedule on an exception day is a
-// preview and does not drag. Dragging a resizable block moves it, and
-// dragging its edges resizes it. The trash button does not drag.
+// preview and does not drag. Dragging a resizable block moves it, including
+// into another day. Ctrl-drag copies it. Dragging its edges resizes it on
+// the original day. The trash button does not drag.
 const SNAP_MINUTES = 15
 const DAY_MINUTES = 24 * 60
 const HUNDREDTHS_PER_MINUTE = 6000
@@ -21,6 +22,7 @@ const ScheduleCalendar = {
     this.onPointerMove = (event) => this.moveDrag(event)
     this.onPointerUp = (event) => this.endDrag(event)
     this.onHover = (event) => this.hoverCursor(event)
+    this.onKey = (event) => this.syncCopyKey(event)
     this.onContextMenu = (event) => this.openMenu(event)
     this.onClick = (event) => this.swallowClick(event)
 
@@ -56,12 +58,20 @@ const ScheduleCalendar = {
     const onBlock = Boolean(block && column.contains(block))
     const gesture = onBlock ? gestureAt(block, event.clientY) : "create"
 
+    if (this.hoverBlock) this.hoverBlock.style.cursor = ""
+    this.hoverBlock = null
+
     this.drag = {
       column,
+      targetColumn: column,
+      block: onBlock ? block : null,
       date: column.dataset.calDate,
       originX: event.clientX,
       originY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
       moved: false,
+      copy: false,
       gesture,
       blockStart: onBlock ? Number(block.dataset.startHundredths) : 0,
       blockEnd: onBlock ? Number(block.dataset.endHundredths) : 0,
@@ -71,9 +81,7 @@ const ScheduleCalendar = {
       weekday: onBlock ? block.dataset.weekday || "" : "",
     }
 
-    window.addEventListener("pointermove", this.onPointerMove)
-    window.addEventListener("pointerup", this.onPointerUp)
-    window.addEventListener("pointercancel", this.onPointerUp)
+    this.bindDragListeners()
   },
 
   hoverCursor(event) {
@@ -100,7 +108,11 @@ const ScheduleCalendar = {
     this.hoverBlock = next
     if (!next) return
 
-    next.style.cursor = gestureAt(next, event.clientY) === "move" ? "grab" : "ns-resize"
+    const gesture = gestureAt(next, event.clientY)
+
+    if (gesture === "move" && event.ctrlKey) next.style.cursor = "copy"
+    else if (gesture === "move") next.style.cursor = "grab"
+    else next.style.cursor = "ns-resize"
   },
 
   moveDrag(event) {
@@ -114,26 +126,60 @@ const ScheduleCalendar = {
     if (!this.drag.moved && distance < DRAG_THRESHOLD_PX) return
 
     this.drag.moved = true
+    this.drag.lastX = event.clientX
+    this.drag.lastY = event.clientY
     event.preventDefault()
+    this.el.classList.add("is-cal-dragging")
+
+    if (this.drag.gesture === "move") {
+      this.refreshMove(event.clientX, event.clientY, event.ctrlKey)
+      return
+    }
 
     const range = dragRange(this.drag, event.clientY)
-    this.paintSelection(this.drag.column, range.startMinutes, range.endMinutes)
+    this.paintSelection(this.drag.column, range.startMinutes, range.endMinutes, false)
+  },
+
+  syncCopyKey(event) {
+    if (event.key !== "Control" || event.repeat) return
+    if (!this.drag || this.drag.gesture !== "move" || !this.drag.moved) return
+
+    this.refreshMove(this.drag.lastX, this.drag.lastY, event.type === "keydown")
+  },
+
+  refreshMove(clientX, clientY, copy) {
+    const column = this.columnFor(clientX, clientY) || this.drag.targetColumn || this.drag.column
+    this.drag.targetColumn = column
+    this.drag.copy = copy
+    this.el.classList.toggle("is-cal-copy", copy)
+
+    if (this.drag.block) this.drag.block.classList.toggle("is-drag-origin", !copy)
+
+    const range = dragRange(this.drag, clientY, column)
+    this.paintSelection(column, range.startMinutes, range.endMinutes, copy)
   },
 
   endDrag(event) {
     const drag = this.drag
+    if (!drag) return
+
+    const copy = drag.gesture === "move" && event.ctrlKey
+    const column =
+      drag.gesture === "move"
+        ? this.columnFor(event.clientX, event.clientY) || drag.targetColumn || drag.column
+        : drag.column
+    const range = dragRange(drag, event.clientY, column)
     this.stopDrag()
-    if (!drag || !drag.moved) return
+    if (!drag.moved) return
 
     this.suppressClick = true
-    const range = dragRange(drag, event.clientY)
     this.clearSelection()
 
     if (range.endHundredths <= range.startHundredths) return
 
     const payload = {
-      date: drag.date,
-      gesture: drag.gesture,
+      date: column.dataset.calDate,
+      gesture: copy ? "copy" : drag.gesture,
       start_minutes: String(Math.round(range.startMinutes)),
       end_minutes: String(Math.round(range.endMinutes)),
       start_hundredths: String(range.startHundredths),
@@ -145,6 +191,7 @@ const ScheduleCalendar = {
       payload.source = drag.source
       payload.exception_id = drag.exceptionId
       payload.weekday = drag.weekday
+      payload.source_date = drag.date
     }
 
     this.pushEvent("schedule_calendar_drag", payload)
@@ -178,12 +225,14 @@ const ScheduleCalendar = {
     this.suppressClick = false
   },
 
-  paintSelection(column, startMinutes, endMinutes) {
+  paintSelection(column, startMinutes, endMinutes, copy) {
+    this.clearSelection()
     const selection = this.selectionFor(column)
     const top = (startMinutes / DAY_MINUTES) * 100
     const height = ((endMinutes - startMinutes) / DAY_MINUTES) * 100
     selection.style.top = `${top}%`
     selection.style.height = `${Math.max(height, 0.4)}%`
+    selection.classList.toggle("is-copy", Boolean(copy))
   },
 
   selectionFor(column) {
@@ -202,10 +251,42 @@ const ScheduleCalendar = {
     this.el.querySelectorAll(".bac-cal-select").forEach((node) => node.remove())
   },
 
-  stopDrag() {
+  columnFor(clientX, clientY) {
+    const hit = document.elementFromPoint(clientX, clientY)
+    const grid = hit && hit.closest ? hit.closest(".bac-cal-grid[data-cal-date]") : null
+    if (grid && this.el.contains(grid)) return grid
+
+    const columns = this.el.querySelectorAll(".bac-cal-grid[data-cal-date]")
+
+    for (const column of columns) {
+      const rect = column.getBoundingClientRect()
+      if (clientX >= rect.left && clientX <= rect.right) return column
+    }
+
+    return null
+  },
+
+  bindDragListeners() {
+    this.unbindDragListeners()
+    window.addEventListener("pointermove", this.onPointerMove)
+    window.addEventListener("pointerup", this.onPointerUp)
+    window.addEventListener("pointercancel", this.onPointerUp)
+    window.addEventListener("keydown", this.onKey)
+    window.addEventListener("keyup", this.onKey)
+  },
+
+  unbindDragListeners() {
     window.removeEventListener("pointermove", this.onPointerMove)
     window.removeEventListener("pointerup", this.onPointerUp)
     window.removeEventListener("pointercancel", this.onPointerUp)
+    window.removeEventListener("keydown", this.onKey)
+    window.removeEventListener("keyup", this.onKey)
+  },
+
+  stopDrag() {
+    this.unbindDragListeners()
+    if (this.drag && this.drag.block) this.drag.block.classList.remove("is-drag-origin")
+    this.el.classList.remove("is-cal-dragging", "is-cal-copy")
     this.drag = null
   },
 }
@@ -226,7 +307,9 @@ function gestureAt(block, clientY) {
   return "move"
 }
 
-function dragRange(drag, clientY) {
+function dragRange(drag, clientY, targetColumn) {
+  const column = targetColumn || drag.column
+
   if (drag.gesture === "resize-start") {
     const endMinutes = drag.blockEnd / HUNDREDTHS_PER_MINUTE
     const startMinutes = clamp(
@@ -249,7 +332,7 @@ function dragRange(drag, clientY) {
 
   if (drag.gesture === "move") {
     const origin = snapMinutes(drag.column, drag.originY)
-    const current = snapMinutes(drag.column, clientY)
+    const current = snapMinutes(column, clientY)
     const delta = (current - origin) * HUNDREDTHS_PER_MINUTE
     let start = drag.blockStart + delta
     let end = drag.blockEnd + delta

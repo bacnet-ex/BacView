@@ -184,9 +184,7 @@ body {
   height: 3.5rem;
   padding: 0 1.25rem;
   border-bottom: 1px solid var(--bac-border);
-  background: rgba(12, 18, 32, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--bac-bg-elevated);
   position: sticky;
   top: 0;
   z-index: 40;
@@ -1942,6 +1940,22 @@ body.bac-col-resizing * {
   cursor: grab;
 }
 
+.bac-cal-block.is-drag-origin {
+  opacity: 0.35;
+}
+
+.bac-cal-frame.is-cal-dragging,
+.bac-cal-frame.is-cal-dragging .bac-cal-block,
+.bac-cal-frame.is-cal-dragging .bac-cal-block-open {
+  cursor: grabbing;
+}
+
+.bac-cal-frame.is-cal-dragging.is-cal-copy,
+.bac-cal-frame.is-cal-dragging.is-cal-copy .bac-cal-block,
+.bac-cal-frame.is-cal-dragging.is-cal-copy .bac-cal-block-open {
+  cursor: copy;
+}
+
 .bac-cal-block.is-preview {
   display: flex;
   align-items: center;
@@ -2118,6 +2132,20 @@ body.bac-col-resizing * {
   background: color-mix(in oklch, var(--bac-accent) 35%, transparent);
   border: 1px solid var(--bac-accent);
   pointer-events: none;
+}
+
+.bac-cal-select.is-copy {
+  border-style: dashed;
+  background: color-mix(in oklch, var(--bac-accent) 22%, transparent);
+}
+
+.bac-cal-select.is-copy::after {
+  content: "+";
+  position: absolute;
+  top: 0.1rem;
+  right: 0.28rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .bac-cal-menu {

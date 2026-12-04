@@ -26,4 +26,21 @@ defmodule BacViewWeb.LocaleSwitchLiveTest do
     refute html =~ "Netzwerk scannen"
     assert has_element?(view, "button[phx-value-locale=en].bac-btn-primary")
   end
+
+  test "keeps the chosen locale for a later view on the same socket", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    view
+    |> element("button[phx-click=set_locale][phx-value-locale=en]")
+    |> render_click()
+
+    ref = Process.monitor(view.pid)
+    :ok = GenServer.stop(view.pid)
+    assert_receive {:DOWN, ^ref, :process, _pid, _reason}
+
+    {:ok, _next_view, html} = live(build_conn(), ~p"/")
+
+    assert html =~ "BACnet Network Explorer"
+    refute html =~ "BACnet Netzwerk-Explorer"
+  end
 end

@@ -849,8 +849,8 @@ TRANSLATIONS: dict[str, str] = {
     "Wochentag": "Weekday",
     "Wöchentlich wiederholen": "Repeat weekly",
     "Zeitplan erstellen": "Create schedule",
-    "Ziehe auf einer freien Fläche, um ein Zeitfenster anzulegen. Liegt eine Ausnahme auf dem Tag, landet es in der höchsten Ausnahme. Einträge lassen sich verschieben und an den Rändern anpassen. Ein Rechtsklick legt eine Ausnahme an oder ergänzt eine bestehende.":
-        "Drag on an empty area to create a time window. If an exception covers the day, it is added to the highest-priority exception. Entries can be moved and resized at their edges. Right-click to add an exception or extend an existing one.",
+    "Ziehe auf einer freien Fläche, um ein Zeitfenster anzulegen. Liegt eine Ausnahme auf dem Tag, landet das neue Fenster in der höchsten Ausnahme. Einträge lassen sich über Tage ziehen und an den Rändern anpassen; auf einem Ausnahmetag übernimmt die höchste Ausnahme den Eintrag. Strg-Ziehen kopiert einen Eintrag. Ein Rechtsklick legt eine Ausnahme an oder ergänzt eine bestehende.":
+        "Drag on an empty area to create a time window. If an exception covers the day, the new window is added to the highest-priority exception. Drag entries across days and resize them at their edges; a day with an exception takes the entry into that exception. Ctrl-drag copies an entry. Right-click to add an exception or extend an existing one.",
     "Wochenplan bearbeiten": "Edit weekly schedule",
     "Wochenplan-Einträge erlauben nur primitive BACnet-Werte (z. B. REAL, BOOLEAN, ENUMERATED).":
         "Weekly schedule entries only allow primitive BACnet values (e.g. REAL, BOOLEAN, ENUMERATED).",

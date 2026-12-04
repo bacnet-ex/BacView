@@ -11,7 +11,7 @@ This project has been built with Grok Build (formerly with the Composer 2.5 Fast
 
 ## Features
 
-- **Network discovery** - Who-Is / I-Am scan with live device list, filters, and optional limited instance / vendor ranges
+- **Network discovery** - Who-Is / I-Am scan with live device list, filters, and optional limited instance / vendor ranges; optional one-shot scan when the stack becomes ready (`BACVIEW_SCAN_ON_START`)
 - **BBMD / Foreign Device** - register with a remote BBMD so Who-Is is distributed via Distribute-Broadcast-To-Network; automatic re-registration
 - **Stack settings** - transport (BACnet/IP or MS/TP), network interface / serial port, local device instance, APDU/timeout options; persisted to `runtime_settings.json` and restartable from the UI
 - **Device load & scan** - full device object list scan with progress banner; scan recovery for validation failures (relaxed value/type skip modes)
@@ -241,6 +241,7 @@ sideloading still works; do not use that for Play Store uploads.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PHX_SERVER` | - | Set `true` to start HTTP in releases |
+| `PHX_HOST` | `localhost` | Production URL host. The HTTP listener still binds to `127.0.0.1` |
 | `PORT` | `4000` | HTTP port |
 | `SECRET_KEY_BASE` | - | Required in production (see `mix phx.gen.secret`) |
 | `BACVIEW_BACSTACK_DEBUG` | - | Enable verbose bacstack debug logs (`1` / `true`) |
@@ -252,6 +253,13 @@ sideloading still works; do not use that for Play Store uploads.
 | `BACVIEW_READ_CONCUR_ENABLE_SHARED_RED` | - | Cap property-read concurrency to 1 when multiple devices share a transport address (e.g. router) (`1` / `true`) |
 | `BACVIEW_SETTINGS_PATH` | `priv/runtime_settings.json` in web mode | Settings path override when `:runtime_settings_path` is unset; desktop/mobile configure that application key and take precedence |
 | `BACVIEW_TIMEZONE` | `Europe/Zurich` | IANA timezone for BACnet wall-clock timestamps, bacstack, and UI display |
+| `BACVIEW_SCAN_ON_START` | - | After the stack starts successfully, send one Who-Is once `Stack.status/0` reports ready (`1` / `true` / `yes`). Skipped if the stack is not ready within 60 seconds. A later restart from the UI does not scan again |
+| `BACVIEW_SCAN_TIMEOUT_MS` | `5000` | Who-Is response window in milliseconds (minimum 500) |
+| `BACVIEW_SCAN_DEVICE_ID_START` | - | Optional Who-Is device instance low limit (0–4194303) |
+| `BACVIEW_SCAN_DEVICE_ID_END` | - | Optional Who-Is device instance high limit (0–4194303) |
+| `BACVIEW_SCAN_VENDOR_ID` | - | Optional I-Am vendor ID filter (0–65535) |
+| `BACVIEW_SCAN_NPCI_SOURCE` | - | Optional remote station as `network/address` (for example `77/42` or `77/00:2A`). Requires `BACVIEW_SCAN_TARGET` |
+| `BACVIEW_SCAN_TARGET` | - | Optional unicast Who-Is target (IP, `IP:port`, octet range, MS/TP MAC, or SC VMAC). Empty broadcasts on the local network or through the configured BBMD. Required with `BACVIEW_SCAN_NPCI_SOURCE` |
 
 ## Production release
 
@@ -335,6 +343,9 @@ Notes:
 - `Stack.Runtime` uses `:one_for_all` and is registered as a **temporary** child of `Stack`
   so a crash does not loop forever; Boot monitors it and exposes `status/last_error`.
 - After the root supervisor starts, `LogStore.attach/0` installs a `:logger` handler for the in-app viewer.
+- When `BACVIEW_SCAN_ON_START` is set, `StartupScan` sends one Who-Is after
+  `Stack.Boot.start_runtime/0` returns `:ok` and the stack reports ready. It does
+  not run when startup fails, and it does not run again on a settings restart.
 
 ### Layers
 

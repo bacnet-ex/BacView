@@ -109,7 +109,7 @@ defmodule BacViewWeb.ScheduleCalendar do
         {t(
           @locale,
           @locale_version,
-          "Ziehe auf einer freien Fläche, um ein Zeitfenster anzulegen. Liegt eine Ausnahme auf dem Tag, landet es in der höchsten Ausnahme. Einträge lassen sich verschieben und an den Rändern anpassen. Ein Rechtsklick legt eine Ausnahme an oder ergänzt eine bestehende."
+          "Ziehe auf einer freien Fläche, um ein Zeitfenster anzulegen. Liegt eine Ausnahme auf dem Tag, landet das neue Fenster in der höchsten Ausnahme. Einträge lassen sich über Tage ziehen und an den Rändern anpassen; auf einem Ausnahmetag übernimmt die höchste Ausnahme den Eintrag. Strg-Ziehen kopiert einen Eintrag. Ein Rechtsklick legt eine Ausnahme an oder ergänzt eine bestehende."
         )}
       </p>
 

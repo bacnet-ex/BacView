@@ -164,7 +164,7 @@ defmodule BacViewWeb.ScheduleCalendarHandlers do
   def apply(_event, _params, modal), do: modal
 
   defp drag(modal, %{"gesture" => gesture} = params)
-       when gesture in ["move", "resize-start", "resize-end"] do
+       when gesture in ["move", "copy", "resize-start", "resize-end"] do
     rebase_block(modal, params, gesture)
   end
 
@@ -238,7 +238,7 @@ defmodule BacViewWeb.ScheduleCalendarHandlers do
     end
   end
 
-  defp gesture_offsets(params, "move") do
+  defp gesture_offsets(params, gesture) when gesture in ["move", "copy"] do
     with {:ok, start_offset} <- drag_offset(params, "start"),
          {:ok, end_offset} <- drag_offset(params, "end"),
          :ok <- span_ok(start_offset, end_offset) do
@@ -252,75 +252,282 @@ defmodule BacViewWeb.ScheduleCalendarHandlers do
 
   defp rebase_source(
          modal,
-         %{"source" => "exception", "exception_id" => id, "entry_id" => entry_id},
+         %{"source" => "exception", "exception_id" => id, "entry_id" => entry_id} = params,
          gesture,
          start_offset,
          end_offset
        )
        when is_binary(id) and id != "" and is_binary(entry_id) do
-    case ExceptionScheduleEditor.find_event(modal.exception_draft, id) do
-      nil ->
-        {:error, :not_found}
+    source = {:exception, id}
 
-      event ->
-        case rebase_entries(
-               event.entries,
-               entry_id,
-               gesture,
-               start_offset,
-               end_offset,
-               modal.schedule_default,
-               @exception_absent
-             ) do
-          {:ok, entries} ->
-            draft =
-              ExceptionScheduleEditor.replace_event(modal.exception_draft, %{
-                event
-                | entries: entries
-              })
-
-            {:ok, %{modal | exception_draft: draft}}
-
-          {:error, reason} ->
-            {:error, reason}
-        end
+    with {:ok, target} <- drop_target(modal, params, source, gesture) do
+      apply_container_gesture(
+        modal,
+        source,
+        target,
+        entry_id,
+        gesture,
+        start_offset,
+        end_offset
+      )
     end
   end
 
   defp rebase_source(
          modal,
-         %{"source" => "weekly", "weekday" => weekday, "entry_id" => entry_id},
+         %{"source" => "weekly", "weekday" => weekday, "entry_id" => entry_id} = params,
          gesture,
          start_offset,
          end_offset
        )
        when is_binary(entry_id) do
-    with {:ok, weekday} <- parse_weekday(weekday),
-         {:ok, entries} <-
-           rebase_entries(
-             ScheduleCalendar.day_entries(modal.draft, weekday),
-             entry_id,
-             gesture,
-             start_offset,
-             end_offset,
-             modal.schedule_default
-           ) do
-      {:ok, %{modal | draft: ScheduleCalendar.put_day_entries(modal.draft, weekday, entries)}}
+    with {:ok, source_weekday} <- parse_weekday(weekday),
+         {:ok, target} <- drop_target(modal, params, {:weekly, source_weekday}, gesture) do
+      apply_container_gesture(
+        modal,
+        {:weekly, source_weekday},
+        target,
+        entry_id,
+        gesture,
+        start_offset,
+        end_offset
+      )
     end
   end
 
   defp rebase_source(_modal, _params, _gesture, _start_offset, _end_offset),
     do: {:error, :not_found}
 
-  defp rebase_entries(
-         entries,
+  # A drag that stays on its day keeps the schedule that was grabbed. Another
+  # day uses the schedule drawn in that column. The same exception owns every
+  # day it covers, so that drop only changes the time.
+  defp resolve_drop(modal, source, drop_date, source_date) do
+    target = visible_container(modal, drop_date)
+
+    if source_date == drop_date or target == source do
+      source
+    else
+      target
+    end
+  end
+
+  defp drop_target(_modal, _params, source, gesture)
+       when gesture in ["resize-start", "resize-end"] do
+    {:ok, source}
+  end
+
+  defp drop_target(modal, params, source, gesture) when gesture in ["move", "copy"] do
+    case target_date(params) do
+      {:ok, date} -> {:ok, resolve_drop(modal, source, date, source_date(params))}
+      :missing -> {:ok, source}
+      :error -> {:error, :invalid_date}
+    end
+  end
+
+  defp drop_target(_modal, _params, _source, _gesture), do: {:error, :invalid_span}
+
+  defp visible_container(modal, %Date{} = date) do
+    winner =
+      ExceptionScheduleEditor.winning_event(
+        modal.exception_draft,
+        date,
+        exception_calendars(modal)
+      )
+
+    visible_winner(modal.exception_error, exception_id(winner), date)
+  end
+
+  defp visible_winner(nil, id, _date) when is_binary(id), do: {:exception, id}
+  defp visible_winner(_error, _id, %Date{} = date), do: {:weekly, Date.day_of_week(date)}
+
+  defp target_date(%{"date" => value}) when is_binary(value) and value != "" do
+    case parse_date(value) do
+      {:ok, date} -> {:ok, date}
+      _error -> :error
+    end
+  end
+
+  defp target_date(_params), do: :missing
+
+  defp source_date(%{"source_date" => value}) when is_binary(value) and value != "" do
+    case parse_date(value) do
+      {:ok, date} -> date
+      _error -> nil
+    end
+  end
+
+  defp source_date(_params), do: nil
+
+  defp apply_container_gesture(
+         modal,
+         source,
+         source,
          entry_id,
          gesture,
          start_offset,
-         end_offset,
-         default_value,
-         opts \\ []
+         end_offset
        )
+       when gesture in ["move", "resize-start", "resize-end"] do
+    rebase_container(modal, source, entry_id, gesture, start_offset, end_offset)
+  end
+
+  defp apply_container_gesture(modal, source, source, entry_id, "copy", start_offset, end_offset) do
+    duplicate_in(modal, source, entry_id, start_offset, end_offset)
+  end
+
+  defp apply_container_gesture(
+         modal,
+         source,
+         target,
+         entry_id,
+         "copy",
+         start_offset,
+         end_offset
+       )
+       when source != target do
+    transfer_between(modal, source, target, entry_id, :copy, start_offset, end_offset)
+  end
+
+  defp apply_container_gesture(
+         modal,
+         source,
+         target,
+         entry_id,
+         "move",
+         start_offset,
+         end_offset
+       )
+       when source != target do
+    transfer_between(modal, source, target, entry_id, :move, start_offset, end_offset)
+  end
+
+  defp apply_container_gesture(
+         _modal,
+         _source,
+         _target,
+         _entry_id,
+         _gesture,
+         _start_offset,
+         _end_offset
+       ),
+       do: {:error, :invalid_span}
+
+  defp rebase_container(modal, container, entry_id, gesture, start_offset, end_offset) do
+    case rebase_entries(
+           container_entries(modal, container),
+           entry_id,
+           gesture,
+           start_offset,
+           end_offset,
+           modal.schedule_default,
+           container_opts(container)
+         ) do
+      {:ok, entries} -> put_entries(modal, container, entries)
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp duplicate_in(modal, container, entry_id, start_offset, end_offset) do
+    with {:ok, entry} <- container_entry(modal, container, entry_id) do
+      entries = container_entries(modal, container)
+
+      if same_span?(entries, entry_id, start_offset, end_offset) do
+        {:ok, modal}
+      else
+        place_window(modal, container, start_offset, end_offset, entry)
+      end
+    end
+  end
+
+  defp transfer_between(modal, source, target, entry_id, mode, start_offset, end_offset) do
+    with {:ok, entry} <- container_entry(modal, source, entry_id),
+         {:ok, cleared} <- remove_source(modal, source, entry_id, mode) do
+      place_window(cleared, target, start_offset, end_offset, entry)
+    end
+  end
+
+  defp remove_source(modal, _container, _entry_id, :copy), do: {:ok, modal}
+
+  defp remove_source(modal, container, entry_id, :move) do
+    case ScheduleRange.delete(
+           container_entries(modal, container),
+           entry_id,
+           modal.schedule_default,
+           container_opts(container)
+         ) do
+      {:ok, entries} -> put_entries(modal, container, entries)
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp place_window(modal, container, start_offset, end_offset, entry) do
+    case ScheduleRange.place(
+           container_entries(modal, container),
+           start_offset,
+           end_offset,
+           entry.value,
+           entry_kind(entry, modal),
+           modal.schedule_default,
+           container_opts(container)
+         ) do
+      {:ok, entries} -> put_entries(modal, container, entries)
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp container_entry(modal, container, entry_id) do
+    fetch_entry(container_entries(modal, container), entry_id)
+  end
+
+  defp container_entries(modal, {:weekly, weekday}) do
+    ScheduleCalendar.day_entries(modal.draft, weekday)
+  end
+
+  defp container_entries(modal, {:exception, id}) do
+    case ExceptionScheduleEditor.find_event(modal.exception_draft, id) do
+      nil -> []
+      event -> event.entries
+    end
+  end
+
+  defp container_opts({:exception, _id}), do: @exception_absent
+  defp container_opts({:weekly, _weekday}), do: []
+
+  defp put_entries(modal, {:weekly, weekday}, entries) do
+    {:ok, %{modal | draft: ScheduleCalendar.put_day_entries(modal.draft, weekday, entries)}}
+  end
+
+  defp put_entries(modal, {:exception, id}, entries) do
+    case ExceptionScheduleEditor.find_event(modal.exception_draft, id) do
+      nil ->
+        {:error, :not_found}
+
+      event ->
+        draft =
+          ExceptionScheduleEditor.replace_event(modal.exception_draft, %{event | entries: entries})
+
+        {:ok, %{modal | exception_draft: draft}}
+    end
+  end
+
+  defp fetch_entry(entries, entry_id) do
+    case Enum.find(entries, &(&1.id == entry_id)) do
+      nil -> {:error, :not_found}
+      entry -> {:ok, entry}
+    end
+  end
+
+  defp entry_kind(%{value_kind: kind}, _modal) when not is_nil(kind), do: kind
+  defp entry_kind(_entry, modal), do: modal.value_kind
+
+  defp same_span?(entries, entry_id, start_offset, end_offset) do
+    match?(
+      {:ok, ^start_offset, ^end_offset, _value},
+      ScheduleRange.entry_span(entries, entry_id)
+    )
+  end
+
+  defp rebase_entries(entries, entry_id, gesture, start_offset, end_offset, default_value, opts)
 
   defp rebase_entries(entries, entry_id, "move", start_offset, end_offset, default_value, opts) do
     ScheduleRange.move(entries, entry_id, start_offset, end_offset, default_value, opts)
