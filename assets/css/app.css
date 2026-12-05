@@ -133,6 +133,14 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* A modal covers the page. Keep the document from scrolling underneath it,
+   including after an inner scroller (calendar, log, export list) hits its end.
+   The gutter stays reserved so the page does not jump when the bar disappears. */
+html:has(.bac-modal-backdrop) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
 body {
   background-color: var(--bac-bg);
   color: var(--bac-text);
@@ -1629,9 +1637,11 @@ body.bac-col-resizing * {
   inset: 0;
   z-index: 50;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(6, 10, 18, 0.75);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -1653,6 +1663,8 @@ body.bac-col-resizing * {
   z-index: 1;
   width: 100%;
   max-width: 28rem;
+  margin-top: auto;
+  margin-bottom: auto;
   background: var(--bac-surface);
   border: 1px solid var(--bac-border-strong);
   border-radius: var(--bac-radius);
@@ -1735,6 +1747,7 @@ body.bac-col-resizing * {
   flex: 1 1 auto;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bac-bg-elevated);
 }
 
